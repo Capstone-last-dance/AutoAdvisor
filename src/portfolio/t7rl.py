@@ -392,7 +392,7 @@ def frozen_inputs(run_dir: Path = RUN_DIR, verify: bool = True) -> tuple[pd.Seri
 
 
 # ---------------------------------------------------------------------------
-# 2026 홀드아웃 (C가 12/11 개봉 뒤 PM 승인 때 한 번 실행)
+# 2026 홀드아웃 (C가 12/1 개봉 뒤 PM 승인 때 한 번 실행, DEC-38)
 # ---------------------------------------------------------------------------
 
 def holdout_access_policy(cfg: Mapping[str, Any]) -> DataAccessPolicy:
