@@ -6,6 +6,7 @@ DASHBOARD_DATA_ROOT를 지정하면 그 폴더의 데이터를 보여준다 (샘
 
 from __future__ import annotations
 
+import html as _html
 import logging
 import os
 import sys
@@ -46,11 +47,119 @@ def _apply_data_root() -> bool:
     return True
 
 
-def start_page(title: str) -> str | None:
+_CSS = """<style>
+:root{--aa-bg:#0b1220;--aa-panel:#111a2e;--aa-panel2:#162238;--aa-line:#22304b;--aa-text:#e7eef9;
+--aa-muted:#8b9bb8;--aa-blue:#4f8cff;--aa-red:#ff5d6c;--aa-green:#2fd5a2;--aa-amber:#ffb547;--aa-violet:#a78bfa}
+html,body,[class*="css"],.stMarkdown,.stCaption{font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+.block-container{padding-top:1.6rem;max-width:1320px}
+header[data-testid="stHeader"]{background:transparent}
+.stAppDeployButton,[data-testid="stAppDeployButton"]{display:none}
+[data-testid="stSidebar"]{background:linear-gradient(180deg,#0f1a33 0%,#0b1220 70%);border-right:1px solid var(--aa-line)}
+[data-testid="stSidebarNav"] a span{font-weight:600;letter-spacing:.01em}
+.aa-brand{display:flex;align-items:center;gap:10px;padding:4px 2px 14px;border-bottom:1px solid var(--aa-line);margin-bottom:6px}
+.aa-logo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:900;color:#fff;
+background:linear-gradient(135deg,#4f8cff,#a78bfa);box-shadow:0 6px 18px rgba(79,140,255,.35)}
+.aa-brand b{display:block;color:var(--aa-text);font-size:1.02rem}
+.aa-brand span{color:var(--aa-muted);font-size:.74rem}
+.aa-hero{position:relative;border:1px solid var(--aa-line);border-radius:20px;padding:22px 28px 20px;margin-bottom:6px;overflow:hidden;
+background:radial-gradient(900px 260px at 0% 0%,rgba(79,140,255,.22),transparent 60%),
+radial-gradient(700px 240px at 100% 0%,rgba(167,139,250,.16),transparent 60%),linear-gradient(135deg,#111a2e,#0d1526)}
+.aa-hero .eyebrow{font-size:.74rem;letter-spacing:.18em;color:#9cc0ff;font-weight:800;text-transform:uppercase}
+.aa-hero h1{font-size:2.05rem;line-height:1.25;margin:.25rem 0 .35rem;padding:0;color:var(--aa-text);font-weight:800}
+.aa-hero p{color:var(--aa-muted);margin:0;font-size:.98rem}
+[data-testid="stCaptionContainer"]{color:var(--aa-muted)}
+.aa-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:14px 0 8px}
+.aa-card{position:relative;background:linear-gradient(180deg,var(--aa-panel2),var(--aa-panel));border:1px solid var(--aa-line);
+border-radius:16px;padding:16px 18px 14px;overflow:hidden}
+.aa-card::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:var(--accent,var(--aa-blue))}
+.aa-card .k{color:var(--aa-muted);font-size:.84rem;font-weight:600}
+.aa-card .v{color:var(--aa-text);font-size:2.15rem;font-weight:800;line-height:1.15;margin-top:6px;font-variant-numeric:tabular-nums}
+.aa-card .v small{font-size:.95rem;color:var(--aa-muted);font-weight:600;margin-left:4px}
+.aa-card .d{color:var(--aa-muted);font-size:.78rem;margin-top:6px}
+div[data-testid="stMetric"]{position:relative !important;background:linear-gradient(180deg,#162238,#111a2e) !important;
+border:1px solid #22304b !important;border-radius:16px !important;padding:16px 18px 14px !important;overflow:hidden !important;margin-top:10px}
+div[data-testid="stMetric"]::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:var(--accent,#4f8cff)}
+div[data-testid="stColumn"]:nth-child(1) div[data-testid="stMetric"]{--accent:#ff5d6c}
+div[data-testid="stColumn"]:nth-child(2) div[data-testid="stMetric"]{--accent:#ffb547}
+div[data-testid="stColumn"]:nth-child(3) div[data-testid="stMetric"]{--accent:#2fd5a2}
+div[data-testid="stColumn"]:nth-child(4) div[data-testid="stMetric"]{--accent:#4f8cff}
+label[data-testid="stMetricLabel"] *{color:#8b9bb8 !important;font-weight:600 !important;font-size:.86rem !important}
+div[data-testid="stMetricValue"] *{color:#e7eef9 !important;font-weight:800 !important;font-size:2.0rem !important}
+.aa-sec{display:flex;align-items:center;gap:10px;margin:26px 0 10px}
+.aa-sec h3{margin:0;padding:0;font-size:1.22rem;color:var(--aa-text);font-weight:800}
+.aa-sec .sub{color:var(--aa-muted);font-size:.85rem}
+.aa-badge{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:999px;font-size:.76rem;font-weight:800;white-space:nowrap}
+.aa-badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.aa-badge.red{background:rgba(255,93,108,.13);color:var(--aa-red);border:1px solid rgba(255,93,108,.35)}
+.aa-badge.green{background:rgba(47,213,162,.12);color:var(--aa-green);border:1px solid rgba(47,213,162,.35)}
+.aa-badge.amber{background:rgba(255,181,71,.12);color:var(--aa-amber);border:1px solid rgba(255,181,71,.35)}
+.aa-badge.blue{background:rgba(79,140,255,.13);color:#8fb6ff;border:1px solid rgba(79,140,255,.35)}
+.aa-flow{display:grid;grid-template-columns:1fr 28px 1fr 28px 1fr;gap:8px;align-items:stretch;margin:6px 0 4px}
+.aa-step{background:var(--aa-panel);border:1px solid var(--aa-line);border-radius:14px;padding:14px 16px}
+.aa-step .n{font-size:.72rem;color:var(--aa-blue);font-weight:800;letter-spacing:.12em}
+.aa-step b{display:block;color:var(--aa-text);font-size:1.02rem;margin:4px 0 2px}
+.aa-step span{color:var(--aa-muted);font-size:.82rem}
+.aa-arrow{display:grid;place-items:center;color:#5d7bb3;font-size:1.3rem;font-weight:900}
+.aa-risk{background:var(--aa-panel);border:1px solid var(--aa-line);border-radius:16px;padding:8px 18px}
+.aa-risk .row{display:grid;grid-template-columns:28px 90px 1fr 64px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(34,48,75,.6)}
+.aa-risk .row:last-child{border-bottom:none}
+.aa-risk .i{color:var(--aa-muted);font-weight:800;font-size:.85rem}
+.aa-risk .c{color:var(--aa-text);font-weight:800;font-variant-numeric:tabular-nums}
+.aa-risk .bar{height:9px;border-radius:9px;background:#1b2741;overflow:hidden}
+.aa-risk .bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#ff8a5d,#ff5d6c)}
+.aa-risk .p{color:var(--aa-red);font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+.aa-tick{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 0 12px}
+.aa-tick .code{font-size:2rem;font-weight:900;color:var(--aa-text);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.aa-quote{background:linear-gradient(180deg,var(--aa-panel2),var(--aa-panel));border:1px solid var(--aa-line);border-left:4px solid var(--accent,var(--aa-blue));
+border-radius:14px;padding:16px 20px;font-size:1.06rem;color:var(--aa-text);line-height:1.75;margin-bottom:10px}
+.aa-quote .lab{display:block;font-size:.74rem;color:var(--aa-muted);font-weight:800;letter-spacing:.12em;margin-bottom:6px}
+.aa-src{display:grid;grid-template-columns:40px 1fr auto;gap:14px;align-items:center;background:var(--aa-panel);border:1px solid var(--aa-line);
+border-radius:12px;padding:12px 16px;margin:8px 0}
+.aa-src .no{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:#1b2741;color:#9cc0ff;font-weight:800}
+.aa-src .t{color:var(--aa-text);font-weight:700;line-height:1.4}
+.aa-src .m{color:var(--aa-muted);font-size:.78rem;margin-top:2px}
+.aa-src a{color:#fff !important;font-weight:800;text-decoration:none;white-space:nowrap;padding:7px 14px;border-radius:10px;
+background:linear-gradient(135deg,#4f8cff,#6f7dff);font-size:.82rem}
+.aa-note{color:var(--aa-muted);font-size:.8rem;margin-top:4px}
+@media (max-width:900px){.aa-flow{grid-template-columns:1fr}.aa-arrow{display:none}}
+</style>"""
+
+
+def html(markup: str) -> None:
+    st.markdown(markup, unsafe_allow_html=True)
+
+
+def esc(value) -> str:
+    return _html.escape(str(value))
+
+
+def badge(text: str, kind: str = "blue") -> str:
+    return f'<span class="aa-badge {kind}">{esc(text)}</span>'
+
+
+def cards(items: list[tuple]) -> None:
+    """[(제목, 값, 단위, 설명, 색)] 카드 줄. 색: red·green·amber·blue·violet."""
+    body = "".join(
+        f'<div class="aa-card" style="--accent:var(--aa-{accent})"><div class="k">{esc(k)}</div>'
+        f'<div class="v">{esc(v)}<small>{esc(unit)}</small></div><div class="d">{esc(d)}</div></div>'
+        for k, v, unit, d, accent in items)
+    html(f'<div class="aa-cards">{body}</div>')
+
+
+def section(title: str, sub: str = "", tag: str = "") -> None:
+    html(f'<div class="aa-sec"><h3>{esc(title)}</h3>{tag}<span class="sub">{esc(sub)}</span></div>')
+
+
+def start_page(title: str, subtitle: str = "") -> str | None:
     """페이지 상단을 그리고 최신 신호일을 돌려준다. 신호가 없으면 None."""
     allowed = _apply_data_root()
-    st.set_page_config(page_title=title, layout="wide")
-    st.title(title)
+    st.set_page_config(page_title=f"{title} · AutoAdvisor", layout="wide")
+    html(_CSS)
+    with st.sidebar:
+        html('<div class="aa-brand"><div class="aa-logo">A</div><div><b>AutoAdvisor</b>'
+             '<span>급락 위험 경보 · 공시 근거</span></div></div>')
+    html(f'<div class="aa-hero"><div class="eyebrow">AutoAdvisor · Last Dance</div><h1>{esc(title)}</h1>'
+         f'<p>{esc(subtitle)}</p></div>')
     if not allowed:
         st.error("스텁 데이터는 대시보드에 표시하지 않습니다. DASHBOARD_DATA_ROOT를 확인하세요.")
         end_page()
