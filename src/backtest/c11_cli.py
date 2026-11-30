@@ -168,7 +168,8 @@ def run(args: argparse.Namespace) -> Path:
                                    "cd91_filled_months": filled}
         daily[name] = pd.DataFrame({"date": days, "nav_cd91": nav.to_numpy(),
                                     "kospi_close": close.to_numpy()})
-    metrics = {"mode": args.mode, "benchmark_source": str(kospi_path),
+    benchmark_source = "KOSPI composite (provided file)" if args.kospi else "KOSPI200 (2025 rehearsal)"
+    metrics = {"mode": args.mode, "benchmark_source": benchmark_source,
                "period": [first_fill, args.end_date], "candidates": reports,
                "benchmarks": benchmark_results,
                "b_cash0_daily_available": b_raw is not None,
