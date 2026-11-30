@@ -27,6 +27,10 @@ r"""B-09 2026 비교: 2026년 1~11월 결과로 최종 발표 모델 고르기 (
     w = 1 − 기준 판(y_base) 2026 목표 현금 비중 평균. 평균은 체결한 신호일(마지막 11/27 빼고) 목표로 잰다
     (buffer_wf_report.summary의 mean_cash와 같은 식). 나머지는 CD 91일물, 매일 같은 비중, 비용 없음 (bench_ew.py 주식 40% 판과 같은 식).
     후보별 평균 주식 비중도 JSON(equity_match)에 남긴다.
+  - 11/30 추가 (C 요청 #95, 결과 보기 전, 비교만이라 고르기에 영향 없음): y_pre 사전등록 전략 = 버퍼 규칙 + M8 + M9.
+    B-07 buffer_wf_report의 buffer_full과 같은 함수·매개변수(run_buffer_rule, mode full)에 A 2026 신호 원본(4주 평균 없음)과
+    후보와 같은 M9·엔진을 넣는다. 2025 리허설에서 같은 코드로 2016~2025를 다시 만들어 공식 positions
+    (wf_20261118_B_buffer_wf_full)와 같은지 본다.
 - 지표: 현금 = CD 91일물 (t7rl_report.cd91_adjust). 기간 수익률, CAGR(연율), MDD, 샤프, 월별 수익률.
   샤프 = 일간 (수익 − CD 91일물) 평균 ÷ 표준편차 × √252. 화면과 표는 CD 91일물만 보인다. 현금 0 값은 JSON에만 둔다.
 - 통과: 기준(y_base) 대비 1~11월 CAGR이 높고 1~11월 MDD가 크지 않다.
@@ -49,12 +53,18 @@ r"""B-09 2026 비교: 2026년 1~11월 결과로 최종 발표 모델 고르기 (
   .\.venv\Scripts\python.exe -I -X utf8 explore\b09\t7rl_2026.py --signals <A run_id> --m9 <PM run_id> [--p32 <PM run_id>]
   --check: 입력만 확인한다 (목표 비중·성과를 계산하지 않는다). 12/1 전에도 된다.
   --rehearsal-2025: 같은 코드 경로를 2025년에 돌려 고정 리허설 값과 같은지, 구간을 늘려도 앞부분이 같은지,
-                    C에 넘길 positions 형식이 맞는지만 본다 (성과를 새로 보이지 않는다).
-결과: explore/b09/runs/y2026/ (y2026_runs.csv, y2026_judgment.json, nav_daily.csv, positions/, ledger_y2026.jsonl)
+                    C에 넘길 positions 형식이 맞는지, 사전등록 전략이 B-07 공식 positions와 같은지만 본다
+                    (성과를 새로 보이지 않는다).
+결과: explore/b09/runs/y2026/ (y2026_runs.csv, y2026_judgment.json, nav_daily.csv, nav_daily_cash0.csv, positions/,
+      ledger_y2026.jsonl)
   - positions/{후보}.parquet: C에 넘길 후보별 목표 비중 (9.3절 positions, 신호일마다 CASH 행 포함·합 1, 마지막 신호일 11/27 행 포함).
     11/29 추가 (PM 요청, 결과 보기 전, 고르기에 영향 없음): 성과를 재기 전에 파일로 쓰고 다시 읽어, C 재생 함수
     (c11_report.replay_candidate)가 거부하는 조건으로 확인한다. 어기면 그 파일을 지우고 멈춘다.
     파일 SHA-256은 y2026_judgment.json의 positions_files에 남긴다 (C가 입력 지문으로 대조).
+  - nav_daily.csv: CD 91일물 보정 일별 NAV (후보 + 코스피 비교). nav_daily_cash0.csv: 후보별 현금 0% 엔진 NAV (보정 전).
+    11/30 추가 (C 요청 #95, 결과 보기 전): C가 재생한 현금 0% NAV와 날마다 맞대려고 남긴다. 두 파일 모두 첫 체결일 ~ 11/30이고
+    정규화하지 않은 엔진 값이다 (첫 체결 직전 NAV 1에서 시작). 파일 지문은 y2026_judgment.json의 nav_files,
+    FRED 파일 경로·지문은 inputs.fred에 남긴다.
 """
 from __future__ import annotations
 
@@ -80,6 +90,7 @@ from src.common import io  # noqa: E402
 from src.common.guards import GuardViolation, assert_outcome_dates_allowed  # noqa: E402
 from src.portfolio import t7rl  # noqa: E402
 from src.portfolio import t7rl_report as rr  # noqa: E402
+from src.portfolio.buffer_rule import run_buffer_rule  # noqa: E402
 from src.portfolio.buffer_wf_report import period_end, replay  # noqa: E402
 from src.portfolio.engine_adapter import build_engine, engine_inputs  # noqa: E402
 from src.portfolio.env_check_report import (FIRST_SIGNAL_DATE, LAST_SIGNAL_DATE, TABLES, feature_table,  # noqa: E402
@@ -97,6 +108,7 @@ FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={}"
 FRED_API = "https://api.stlouisfed.org/fred/series/observations?series_id={}&api_key={}&file_type=json"
 KOSPI_GLOB = "A_kospi_plain_*/index_kospi_plain_*.parquet"
 P32_TEST_RUN = "20261119_PM_pair32_B_test"  # 2025 리허설용 (2016~2025 시험 점수)
+PRE_OFFICIAL_RUN = "20261118_B_buffer_wf_full"  # B-07 공식 사전등록 전략 positions (2016~2025). 리허설에서 같은 코드로 대조
 SIGNAL_END = "2026-11-27"  # 11월 마지막 신호일 (11/26 사용자: 11월까지 넓힘)
 PERF_END = pd.Timestamp("2026-11-30")  # 11월 마지막 거래일 종가까지
 N120 = 120
@@ -111,6 +123,7 @@ VARIANTS = {
     "y_n120": ("T7-120-RL (보유 120, 청산 > 180)", True, 1),
     "y_c53": ("T7-80-C53 (E 0.466107 고정, 비교)", False, 0),
     "y_e1": ("바구니 E = 1 (참고)", False, 0),
+    "y_pre": ("사전등록 전략 (버퍼 규칙 + M8 + M9, 비교)", False, 0),
 }
 KOSPI_MIX = {"k_mix": (t7rl.E_C53, "코스피 종합 46.6% + 현금"), "k_100": (1.0, "코스피 종합 100%")}
 # 2016~2025 walk-forward (CD 91일물) 참고값: 탐색 H·I 결과 파일
@@ -241,7 +254,8 @@ def fred_files(download: bool, refresh: tuple[str, ...] = ()) -> dict[str, Path]
 def load_fred(paths: dict[str, Path]) -> tuple[dict[str, pd.Series], pd.Series, dict]:
     us = {k: t7rl.read_fred_csv(paths[k]) for k in t7rl.US_SERIES}
     cd = t7rl.cd91_from_fred_csv(paths[CD91_SERIES])
-    rec = {k: {"sha256": sha256(p), "last": (str(us[k].index[-1].date()) if k in us else str(cd.index[-1]))}
+    rec = {k: {"path": p.relative_to(REPO).as_posix(), "sha256": sha256(p),
+               "last": (str(us[k].index[-1].date()) if k in us else str(cd.index[-1]))}
            for k, p in paths.items()}
     return us, cd, rec
 
@@ -271,8 +285,10 @@ def kospi_file(arg: str | None) -> Path:
 # 목표 비중과 성과
 # ---------------------------------------------------------------------------
 
-def period_positions(dates, snaps, p32, make_engine, calendar, cfg, px_before, raw, cd, policy, risk):
-    """build_period(T7-80-RL·C53·E = 1) 뒤에 같은 E 경로로 p32·보유 120 목표 비중을 만든다."""
+def period_positions(dates, snaps, p32, make_engine, calendar, cfg, px_before, raw, cd, policy, risk, pre_snaps):
+    """build_period(T7-80-RL·C53·E = 1) 뒤에 같은 E 경로로 p32·보유 120 목표 비중을 만든다.
+
+    pre_snaps: 4주 평균 전 원본 신호의 스냅샷. 사전등록 전략(y_pre, 비교)을 B-07 buffer_full과 같은 함수로 만든다."""
     run = t7rl.build_period(dates, snaps, make_engine, calendar, cfg, px_before, raw, cd, policy)
     es = t7rl.expand(run.decisions["exposure"].tolist(), len(dates))
     base_buf = BufferRuleParams.from_prereg(cfg)
@@ -284,6 +300,8 @@ def period_positions(dates, snaps, p32, make_engine, calendar, cfg, px_before, r
     pos["y_n120"] = t7rl.build_positions(snaps, make_engine(False), buf120, risk, es)
     pos["y_c53"] = run.positions["t7c53"]
     pos["y_e1"] = run.positions["t7e1"]
+    # 사전등록 전략: 버퍼 규칙(사전등록 매개변수) + M8(E_t는 Step 4~5) + M9. buffer_wf_report의 buffer_full과 같은 호출
+    pos["y_pre"] = run_buffer_rule(pre_snaps, make_engine(False), base_buf, risk, "full").positions
     return run, pos
 
 
@@ -337,6 +355,48 @@ def write_positions(p: pd.DataFrame, dates, target) -> dict:
     if not back.equals(p.reset_index(drop=True)):
         raise ValueError("parquet로 쓰고 다시 읽은 값이 원래 목표 비중과 다르다")
     return positions_format(back, dates)
+
+
+def _positions_norm(p: pd.DataFrame) -> pd.DataFrame:
+    """positions 비교용: 자료형을 맞추고 (신호일, 종목) 순으로 정렬한다."""
+    q = pd.DataFrame({"date": pd.to_datetime(p["date"]).dt.strftime("%Y-%m-%d").to_numpy(),
+                      "ticker": p["ticker"].astype(str).to_numpy(), "constructor": p["constructor"].astype(str).to_numpy(),
+                      "regime_mc": p["regime_mc"].to_numpy(dtype=np.int64),
+                      "target_weight": p["target_weight"].to_numpy(dtype=np.float64),
+                      "exposure": p["exposure"].to_numpy(dtype=np.float64)})
+    return q.sort_values(["date", "ticker"], kind="stable").reset_index(drop=True)
+
+
+def positions_diff(a: pd.DataFrame, b: pd.DataFrame) -> dict:
+    """두 positions가 같은지: 신호일·종목·constructor·regime_mc는 그대로 같고, 비중·E는 차이 TOL 안."""
+    x, y = _positions_norm(a), _positions_norm(b)
+    keys = ["date", "ticker", "constructor", "regime_mc"]
+    out = {"rows": [int(len(x)), int(len(y))], "signal_dates": [int(x["date"].nunique()), int(y["date"].nunique())],
+           "same_keys": bool(len(x) == len(y) and x[keys].equals(y[keys]))}
+    if out["same_keys"]:
+        out["max_weight_diff"] = float((x["target_weight"] - y["target_weight"]).abs().max())
+        out["max_exposure_diff"] = float((x["exposure"] - y["exposure"]).abs().max())
+    out["same"] = bool(out["same_keys"] and out["max_weight_diff"] <= TOL and out["max_exposure_diff"] <= TOL)
+    return out
+
+
+def exposure_diff(a: pd.DataFrame, b: pd.DataFrame, dates) -> dict:
+    """신호일마다 E_t·regime_mc가 같은지. M8 Step 4~5는 코스피 200으로만 정해져 시작 보유와 상관없다."""
+    want = sorted(pd.to_datetime(list(dates)).strftime("%Y-%m-%d"))
+
+    def by_date(p: pd.DataFrame) -> pd.DataFrame:
+        q = _positions_norm(p)
+        g = q.groupby("date")[["exposure", "regime_mc"]]
+        if (g.nunique() > 1).any().any():
+            raise ValueError("한 신호일에 E_t나 regime_mc가 여럿이다")
+        return g.first().reindex(want)
+
+    x, y = by_date(a), by_date(b)
+    if x.isna().any().any() or y.isna().any().any():
+        return {"same": False, "dates": len(want), "missing_dates": True}
+    de = float((x["exposure"] - y["exposure"]).abs().max())
+    same_r = bool((x["regime_mc"] == y["regime_mc"]).all())
+    return {"same": bool(de <= TOL and same_r), "dates": len(want), "max_exposure_diff": de, "regime_mc_same": same_r}
 
 
 def run_nav(pos: pd.DataFrame, dates: list[str], make_engine, cd: pd.Series, last_period=None):
@@ -442,6 +502,7 @@ def rehearsal_2025() -> dict:
     s25 = sig[sig["date"].dt.year == 2025].reset_index(drop=True)
     snaps = build_snapshots(d25, t7rl.smooth_signals(s25), feats, tables["universe"], tables["sector"], inputs.bm_close,
                             m9.cooldown_at, risk)
+    pre25 = build_snapshots(d25, s25, feats, tables["universe"], tables["sector"], inputs.bm_close, m9.cooldown_at, risk)
     lp25 = period_end(inputs.bm_close.index, d25[-1], 2025)
     px, raw, cd91 = t7rl.frozen_inputs(run_dir)
     pol25 = t7rl.load_policy(2025, run_dir, verify=False)
@@ -455,7 +516,7 @@ def rehearsal_2025() -> dict:
         return build_engine(inputs, cfg, record_ledger=ledger, cooldowns=m9.cooldowns, event_liquidations=m9.liquidations)
 
     run, pos = period_positions(d25, snaps, p32, engine, inputs.bm_close.index, cfg, px[px.index.year <= 2024], raw, cd91,
-                                pol25, risk)
+                                pol25, risk, pre25)
     checks["record_same"] = all(run.record[k] == ref["record"][k] for k in ref["record"])
     for name, key in (("y_base", "t7rl"), ("y_c53", "t7c53"), ("y_e1", "t7e1")):
         nav, adj, _, cd_ext, _ = run_nav(pos[name], d25, engine, cd91, lp25)
@@ -470,7 +531,7 @@ def rehearsal_2025() -> dict:
     n_held = pos["y_n120"][pos["y_n120"]["ticker"] != CASH].groupby("date").size()
     checks["n120_max_holdings"] = int(n_held.max())
     checks["n120_more_than_80"] = bool(n_held.mean() > pos["y_base"][pos["y_base"]["ticker"] != CASH].groupby("date").size().mean())
-    for name in ("y_p32", "y_n120"):
+    for name in ("y_p32", "y_n120", "y_pre"):
         nav, adj, _, cd_ext, _ = run_nav(pos[name], d25, engine, cd91, lp25)
         stats(adj, nav.index[0], nav.index[-1], cd_ext)
         checks[f"{name}_ran"] = bool(np.isfinite(adj.to_numpy()).all())
@@ -482,6 +543,14 @@ def rehearsal_2025() -> dict:
     mx25 = kospi_navs(kospi_file(None), days, cd91, equity_mixes(w25))
     checks["kospi_wbase_ran"] = bool(0.0 < w25 <= 1.0 and np.isfinite(mx25["k_wbase"].to_numpy()).all()
                                      and mx25["k_mix"].equals(kospi_navs(kospi_file(None), days, cd91)["k_mix"]))
+    # 사전등록 전략 (11/30): 같은 함수로 2016~2025를 다시 만들면 B-07 공식 positions와 같아야 한다.
+    # 리허설 입력(시험 신호 20261117_A_wfnews, M9 20261112_PM_m9_b07_v1, 9.3절 표)은 그 실행과 지문이 같다.
+    official = io.read_table("positions", run_id=PRE_OFFICIAL_RUN)
+    pre_all = build_snapshots(dates, sig, feats, tables["universe"], tables["sector"], inputs.bm_close, m9.cooldown_at, risk)
+    mine = run_buffer_rule(pre_all, engine(False), BufferRuleParams.from_prereg(cfg), risk, "full").positions
+    checks["pre_official"] = positions_diff(mine, official)
+    # 2025에 현금 100%로 새로 시작한 판(본 실행과 같은 경로)도 신호일마다 E_t·regime_mc는 공식 판과 같아야 한다
+    checks["pre_2025_exposure"] = exposure_diff(pos["y_pre"], official[pd.to_datetime(official["date"]).dt.year == 2025], d25)
     # C에 넘길 positions 형식: 본 실행과 같은 write_positions (파일 대신 메모리에 쓰고 다시 읽는다)
     fmt = {}
     for name, p in pos.items():
@@ -518,7 +587,8 @@ def rehearsal_2025() -> dict:
     ok = (checks["pair32_same_keys_rank"] and checks["record_same"] and checks["p32_no_flagged_holdings"]
           and checks["n120_max_holdings"] <= N120 and checks["n120_more_than_80"] and checks["y_p32_ran"]
           and checks["y_n120_ran"] and checks["kospi_ran"] and checks["kospi_wbase_ran"] and checks["prefix_positions_same"]
-          and checks["prefix_decisions_same"] and checks["positions_format_ok"]
+          and checks["prefix_decisions_same"] and checks["positions_format_ok"] and checks["y_pre_ran"]
+          and checks["pre_official"]["same"] and checks["pre_2025_exposure"]["same"]
           and all(checks[f"{n}_{m}_diff"] <= TOL for n in ("y_base", "y_c53", "y_e1") for m in ("return", "mdd")))
     checks["all_ok"] = bool(ok)
     print("2025 리허설 대조 (성과는 보이지 않음): " + json.dumps(checks, ensure_ascii=False, default=float), flush=True)
@@ -619,6 +689,7 @@ def main(argv=None) -> dict:
     inputs_rec["m9_record"] = m9.record
     snaps = build_snapshots(dates, t7rl.smooth_signals(sig), feats, tables["universe"], tables["sector"], inputs.bm_close,
                             m9.cooldown_at, risk)
+    pre_snaps = build_snapshots(dates, sig, feats, tables["universe"], tables["sector"], inputs.bm_close, m9.cooldown_at, risk)
     print(f"입력 읽음: 2026 신호일 {len(dates)}개 ({dates[0]}~{dates[-1]}), 데이터 끝 {data_end.date()}, A {a.signals}, "
           f"M9 {m9_id}, pair32 {a.p32}, 코스피 종합 끝 {inputs_rec['kospi']['last']}, CD 91일물 마지막 달 {cd_new.index[-1]}, "
           f"{time.time() - t_all:.0f}초", flush=True)
@@ -639,7 +710,7 @@ def main(argv=None) -> dict:
 
     t = time.time()
     run, pos = period_positions(dates, snaps, p32, make_engine, inputs.bm_close.index, cfg, px0, raw, cd,
-                                t7rl.load_policy(t7rl.FINAL_FOLD, run_dir), risk)
+                                t7rl.load_policy(t7rl.FINAL_FOLD, run_dir), risk, pre_snaps)
     print(f"목표 비중: {', '.join(pos)} (평균 E {run.record['mean_exposure']:.2f}, {time.time() - t:.0f}초)", flush=True)
     # 1~10월 부분 = t7rl.run_holdout (사전등록 홀드아웃 구간, C가 쓸 수 있는 공식 함수)
     off = t7rl.run_holdout(a.signals, m9_id, us, cd_new, allow_holdout=True, run_date=run_date)
@@ -671,7 +742,7 @@ def main(argv=None) -> dict:
     cal = pd.DatetimeIndex(inputs.bm_close.index).as_unit("ns")
     end = cal[cal <= PERF_END][-1]
     first_fill = cal[cal > pd.Timestamp(dates[0])][0]
-    res, navs, cash0, extra = {}, {}, {}, {}
+    res, navs, navs0, cash0, extra = {}, {}, {}, {}, {}
     for k, p in pos.items():
         nav, adj, cash, cd_ext, filled = run_nav(p, dates, make_engine, cd)
         if nav.index[-1] < end:
@@ -683,6 +754,7 @@ def main(argv=None) -> dict:
         extra[k] = {"mean_holdings": float(held.mean()), "mean_cash": float(cash.reindex(days).ffill().mean()),
                     "cd91_filled_months": filled}
         navs[k] = adj[(adj.index >= first_fill) & (adj.index <= end)]
+        navs0[k] = nav[(nav.index >= first_fill) & (nav.index <= end)]  # 현금 0% 엔진 NAV (C 재생 nav_cash0와 맞대기용)
     days = cal[(cal >= first_fill) & (cal <= end)]
     cd_k = t7rl.extend_monthly(cd, end.to_period("M"))[0]
     filled_dates = dates[:-1]  # 마지막 신호일(11/27) 목표는 체결하지 않는다
@@ -708,9 +780,14 @@ def main(argv=None) -> dict:
                      "mdd": r["mdd"], "sharpe": r["sharpe"], "mean_cash": 1.0 - mixes[name][0]})
     pd.DataFrame(rows).to_csv(OUT / "y2026_runs.csv", index=False, encoding="utf-8-sig")
     pd.DataFrame({k: v for k, v in navs.items()}).rename_axis("date").to_csv(OUT / "nav_daily.csv", encoding="utf-8")
+    pd.DataFrame({k: v for k, v in navs0.items()}).rename_axis("date").to_csv(OUT / "nav_daily_cash0.csv", encoding="utf-8")
+    nav_files = {f.stem: {"path": f.relative_to(REPO).as_posix(), "sha256": sha256(f), "what": what}
+                 for f, what in ((OUT / "nav_daily.csv", "CD 91일물 보정 NAV (후보 + 코스피 비교)"),
+                                 (OUT / "nav_daily_cash0.csv", "현금 0% 엔진 NAV (후보, 보정 전)"))}
     out = {"design": "explore/b09/t7rl_2026.py 머리말 (실행 전 고정 11/26)",
            "cash": "CD 91일물 (표·화면). 현금 0은 official_cash0", "period": [str(first_fill.date()), str(end.date())],
-           "inputs": inputs_rec, "checks": checks, "positions_files": pos_files, "base": BASE, "pick": pick, "passed": passed,
+           "inputs": inputs_rec, "checks": checks, "positions_files": pos_files, "nav_files": nav_files,
+           "base": BASE, "pick": pick, "passed": passed,
            "exposure_2026": {"mean": float(e.mean()), "min": float(e.min()), "max": float(e.max()),
                              "changes": int((np.abs(np.diff(e)) > 1e-12).sum()), "decisions": int(len(e))},
            "runs": {k: {**res[k], **extra[k], "desc": VARIANTS[k][0], "eligible": VARIANTS[k][1]} for k in res},
