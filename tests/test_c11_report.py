@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from src.backtest.accounting import CostRates
-from src.backtest.c11_report import check_open, replay_candidate, write_run_record
+from src.backtest.c11_report import benchmark_mix, check_open, replay_candidate, write_run_record
 from src.backtest.engine import ExecutionEngine
 from src.common.guards import GuardViolation
 
@@ -79,6 +79,18 @@ def test_incomplete_target_weights_fail_before_trading():
         replay_candidate(positions, engine, monthly,
                          end_date=days[-1].strftime("%Y-%m-%d"), benchmark=bm)
     assert engine.ledger == []
+
+
+def test_kospi_cash_mix_uses_daily_fixed_weight_and_reports_filled_month():
+    days = pd.DatetimeIndex(pd.to_datetime(["2026-10-30", "2026-11-02", "2026-11-03"])).as_unit("ns")
+    close = pd.Series([100.0, 110.0, 100.0], index=days)
+    monthly = pd.Series([0.0365], index=pd.PeriodIndex(["2026-10"], freq="M"))
+    nav, filled = benchmark_mix(close, monthly, 0.5)
+    r_cash = (1.0365 ** (3 / 365)) - 1
+    assert nav.iloc[1] == pytest.approx(1 + 0.5 * 0.1 + 0.5 * r_cash)
+    assert filled == ["2026-11"]
+    assert nav.iloc[2] == pytest.approx(nav.iloc[1] *
+                                       (1 + 0.5 * (100 / 110 - 1) + 0.5 * (1.0365 ** (1 / 365) - 1)))
 
 
 def test_record_is_fingerprinted_and_never_overwritten(tmp_path):
