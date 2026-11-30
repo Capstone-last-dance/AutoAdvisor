@@ -546,17 +546,26 @@ PowerShell에서는 `$env:DASHBOARD_DATA_ROOT="_sample"`을 먼저 실행한다.
 
 #### 근거 요약 채점 (D-11, PM-13)
 
-6.7절 평가: M6 근거 요약에서 무작위 50건을 PM과 D가 따로 채점한다. 근거로 뒷받침되는 문장의 비율이 0.90 이상이고, 신호일 15:30 이후 정보가 0건이어야 한다.
+6.7절 평가: M6 근거 요약에서 무작위 50건을 PM과 D가 따로 채점한다. 충실도 0.90 이상, 신호일 15:30 KST부터의 정보 0건이 기준이다.
 
 ```bash
-python -m src.pipeline.rag_score sheet --dates 2026-12-04 2026-12-11 --n 50 --seed <PM과 정한 값> --scorer D --out rag_D.csv
+python -m src.pipeline.rag_score sheet --dates 2026-12-04 --sha256 2026-12-04=<PM과 확인한 SHA-256> --scorer D --out rag_D.csv
 python -m src.pipeline.rag_score score rag_D.csv
 python -m src.pipeline.rag_score compare rag_PM.csv rag_D.csv
 ```
 
-- `sheet`는 문장마다 한 줄인 CSV(엑셀에서 열림)를 만든다. PM과 같은 날짜·seed를 쓰면 같은 50건이 나온다. 인용 번호로 출처 제목·시각·링크를 붙이고, 인용이 없거나 없는 번호를 인용한 문장(`auto_no_citation`)과 15:30 이후 출처를 인용한 문장(`auto_after_cutoff`)을 표시한다. 표시는 도움일 뿐이라 채점자가 판정 칸을 직접 채운다.
-- 판정 칸: `supported` = Y(뒷받침), P(일부), N(안 됨), `after_cutoff` = Y/N. 비율에는 Y만 센다. P와 "조회된 근거가 없습니다" 같은 문장을 어떻게 셀지는 채점 전에 PM과 정한다.
-- `score`는 비율과 15:30 이후 건수, 통과 여부를 낸다. `compare`는 두 표에서 판정이 다른 문장을 뽑는다(합의할 목록). 채점 결과는 서로 보지 않고 각자 채운 뒤 비교한다.
+PM 기준 (11/30):
+
+| 항목 | 기준 |
+|---|---|
+| 표본 | 12/4 LLM 적용 산출본 `evidence/2026-12-04.jsonl`에서 seed 20261121로 50건 (기본값). 12/7까지 PM과 같은 JSONL·SHA-256을 확인한다(`--sha256`이 다르면 표를 만들지 않는다). 50건 미만이면 확보한 건수를 모두 쓰고 "표본 미달"을 출력한다. 발표에 확보 건수를 적는다 |
+| 충실도 | Y / (Y + P + N). P(일부 뒷받침)는 분모에만 들어간다 |
+| 고정 안내문 | 출처가 비어 있고 "조회된 근거가 없습니다"만 나온 건은 `excluded = notice`로 표시한다. 표본 건수에 남기되 충실도 분모에서 빼고 따로 센다. 판정 칸은 비워 둔다 |
+| 인용 없는 사실 주장 | N으로 채점한다 (`auto_no_citation`이 도와준다) |
+| 일정 | 12/9까지 각자 채점, 12/10까지 `compare`로 불일치 합의 |
+
+- `sheet`는 문장마다 한 줄인 CSV(엑셀에서 열림)를 만든다. 인용 번호로 출처 제목·시각·링크를 붙이고, 인용이 없거나 없는 번호를 인용한 문장(`auto_no_citation`)과 15:30부터의 출처를 인용한 문장(`auto_after_cutoff`)을 표시한다. 표시는 도움일 뿐이라 채점자가 판정 칸(`supported` Y/P/N, `after_cutoff` Y/N)을 직접 채운다.
+- `score`는 표본 건수, 고정 안내문 건수, 충실도, 15:30부터의 정보 건수, 통과 여부를 낸다. `compare`는 두 표에서 판정이 다른 문장을 뽑는다(합의할 목록). 채점 결과는 서로 보지 않고 각자 채운 뒤 비교한다.
 
 #### 대시보드 배포
 
