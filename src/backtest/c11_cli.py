@@ -23,7 +23,7 @@ from src.portfolio.engine_adapter import build_engine, engine_inputs
 from src.portfolio.t7rl import cd91_from_fred_csv, read_cd91, E_C53
 
 MARKET_TABLES = ("prices", "status", "index", "delisted", "delisted_reused")
-OFFICIAL_CANDIDATES = frozenset({"y_base", "y_p32", "y_n120", "y_c53", "y_e1", "prereg"})
+OFFICIAL_CANDIDATES = frozenset({"y_base", "y_p32", "y_n120", "y_c53", "y_e1", "y_pre"})
 
 
 def _named_paths(values: list[str], label: str) -> dict[str, Path]:
@@ -88,14 +88,15 @@ def run(args: argparse.Namespace) -> Path:
         raise ValueError(f"--no-m9 후보가 positions에 없습니다: {sorted(no_m9 - positions_paths.keys())}")
     if no_b_nav - positions_paths.keys():
         raise ValueError(f"--no-b-nav 후보가 positions에 없습니다: {sorted(no_b_nav - positions_paths.keys())}")
-    if args.mode == "2026" and no_b_nav - {"prereg"}:
+    if args.mode == "2026" and no_b_nav:
         raise ValueError("2026 B 후보의 일별 NAV 대조는 생략할 수 없습니다")
     if args.mode == "2026" and not OFFICIAL_CANDIDATES.issubset(positions_paths):
         raise ValueError(f"2026 후보 파일이 부족합니다: {sorted(OFFICIAL_CANDIDATES - positions_paths.keys())}")
     if len(positions_paths) < 2:
         raise ValueError("비교할 후보 비중이 2개 이상 필요합니다")
-    if args.mode == "2026" and (args.kospi is None or args.b_nav_cd91 is None):
-        raise ValueError("2026 공식 실행에는 코스피 종합과 B CD 보정 NAV가 필요합니다")
+    if args.mode == "2026" and (args.kospi is None or args.b_nav_cd91 is None
+                                 or args.b_nav_cash0 is None):
+        raise ValueError("2026 공식 실행에는 코스피 종합과 B CD·현금 0% NAV가 필요합니다")
     market_dir = Path(args.market_dir)
     market = {name: market_dir / f"{name}.parquet" for name in MARKET_TABLES}
     paths = {**market, "alerts": Path(args.alerts), "cd91": Path(args.cd91),
