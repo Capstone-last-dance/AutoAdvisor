@@ -484,6 +484,21 @@ python -m src.pipeline.forward_test --date YYYY-MM-DD --source-commit <신호를
 - 리허설은 `--no-push`로 커밋·태그까지만 한다. push만 실패하면 안내된 `git push` 명령을 직접 실행한다.
 - 마감 후 기록: 마감이 지난 신호일은 PM이 승인하고 `docs/deviation_log.md`에 그 신호일의 "마감 후 기록" 행이 있을 때만 `--late "<사유>"`로 기록한다 (`run_weekly`에도 같은 옵션). 태그는 `ft-late-YYYYMMDD`로 정식 기록과 구분하고, 커밋 메시지에 마감과 실제 기록 시각을 남긴다. `forward_log.csv`에는 적지 않고 `past_positions` 등 정식 태그 읽기에도 들어가지 않는다. 마감 전에는 쓸 수 없다.
 
+#### forward test 사후 성과
+
+라벨 확정일(신호일 t+1+20거래일) 장 마감이 지나면 C의 사후 성과 함수로 사후 열을 채운다 (6.8절).
+
+```bash
+python -m src.pipeline.forward_outcome --date YYYY-MM-DD --dry-run   # 계산만
+python -m src.pipeline.forward_outcome --date YYYY-MM-DD             # forward_log.csv에 적는다
+```
+
+- 대상은 `forward_log.csv`의 정식 기록뿐이다. 신호·비중은 게시된 태그 `ft-*`에서 읽고, 라벨은 C `build_labels`로 그 신호일 하나만 메모리에서 계산한다(공용 `labels.parquet`는 고치지 않는다).
+- 접근 정책은 `configs/prereg.yaml`의 `holdout_signal_range`·`holdout_open_date`로 만든다. 비중이 있는 기록은 C 엔진으로 기록된 비중을 재생하고 PM M9 `engine_alerts`를 적용한다.
+- 사후 열 4개(`mean_er_top20`, `mean_er_flagged`, `portfolio_return`, `bm_return`)만 채우고 원래 신호·커밋 해시는 그대로 둔다. 값이 없으면 빈칸으로 두고 0으로 채우지 않는다. 결측 건수는 실행 로그에만 남긴다. 이미 채운 행은 다시 쓰지 않는다.
+- `data/processed`가 라벨 확정일까지 갱신돼 있어야 한다(주간 실행 1단계 뒤). 11/06은 라벨 확정일 12/7이라 12/12(토) 12/11 주간 실행 뒤에 돌리고, 비중 없는 주라 ER 평균 두 개만 채워진다. 바뀐 `forward_log.csv`는 PR로 main에 올린다.
+- 비중이 있는 기록의 `bm_return`은 코스피 종합 기준으로 바뀐다(C PR #100).
+
 #### 일간 경보
 
 달력일 d 하루의 M9 경보를 `alerts/{d}.parquet`에 저장한다 (작업 D-06). 공시 수집·종목 연결·거래일 달력·같은 사건의 기존 이력은 PM M9의 `daily_alerts(d)`가 처리하고, 실행기는 결과를 저장만 한다.
