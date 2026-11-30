@@ -60,6 +60,20 @@ def test_forward_outcome_replays_recorded_positions_and_requires_evaluated_recor
         evaluate_forward_record(**kwargs, recorded_targets={})
 
 
+def test_forward_benchmark_can_use_composite_without_changing_recorded_positions():
+    d, engine, signals, labels, record, log = fixture()
+    composite = pd.Series(100.0, index=pd.to_datetime(d))
+    composite.loc[d[21]] = 120.0
+    result = evaluate_forward_record(
+        engine=engine, record=record, signals=signals, labels=labels,
+        forward_log=log, recorded_targets={d[0]: {"000001": 0.5}},
+        benchmark_close=composite, policy=POLICY,
+        run_at=pd.Timestamp(f"{d[21]} 16:00:00", tz="Asia/Seoul"),
+    )
+    assert result.portfolio_return == pytest.approx(0.0)
+    assert result.bm_return == pytest.approx(0.2)
+
+
 def test_end_date_rebalance_cost_is_excluded_from_forward_return():
     d, _, signals, labels, record, log = fixture()
     days = pd.to_datetime(d)
