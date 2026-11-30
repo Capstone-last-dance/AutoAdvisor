@@ -67,6 +67,41 @@ def test_subsidiary_remains_the_subject(company):
     assert s.check(f"{company}의 타법인 주식 및 출자증권 취득 결정을 공시했다 [1].", rec) == []
 
 
+@pytest.mark.parametrize("title, short, faithful, phrase", [
+    (
+        "풍문또는보도에대한해명(미확정)",
+        "풍문 또는 보도에 대한 해명을 공시했다 [1].",
+        "풍문 또는 보도에 대한 미확정 해명을 공시했다 [1].",
+        "미확정",
+    ),
+    (
+        "주권매매거래정지기간변경 (상장폐지 사유 발생)",
+        "주권 매매 거래 정지 기간 변경을 공시했다 [1].",
+        "상장폐지 사유 발생과 주권 매매 거래 정지 기간 변경을 공시했다 [1].",
+        "상장폐지 사유 발생",
+    ),
+    (
+        "기타시장안내 (상장적격성 실질심사 대상결정 기한 안내)",
+        "기타 시장 안내를 공시했다 [1].",
+        "상장적격성 실질심사 대상 결정 기한을 안내했다 [1].",
+        "상장적격성 실질심사",
+    ),
+])
+def test_summary_preserves_material_disclosure_context(title, short, faithful, phrase):
+    rec = record(title)
+    assert f"남겨라: {phrase}." in s.user_prompt(rec)
+    assert any(f"'{phrase}' 누락" in problem for problem in s.check(short, rec))
+    assert s.check(faithful, rec) == []
+
+
+def test_disclosure_context_is_required_for_each_sentence_that_cites_it():
+    rec = record("풍문또는보도에대한해명(미확정)", "기업설명회(IR)개최")
+    generic = "풍문 또는 보도에 대한 해명을 공시했다 [1][2]."
+    another = "미확정 해명을 공시했다 [1]."
+    assert any("'미확정' 누락" in problem for problem in s.check(f"{generic} {another}", rec))
+    assert "다음 표현" not in s.user_prompt(record("기업설명회(IR)개최"))
+
+
 def test_every_source_cited_and_at_most_three_sentences():
     rec = record("기업설명회(IR)개최(안내공시)", "주주총회소집결의")
     assert any("인용하지 않은 출처 [2]" in p for p in s.check("기업설명회 개최를 안내했다 [1].", rec))
@@ -109,6 +144,18 @@ def test_summarize_records_pass_retry_fallback_and_no_sources():
     assert all(tuple(r) == io.EVIDENCE_KEYS for r in out) and out[0]["sources"] == good["sources"]
     assert len(calls) == 5 and "다음 규칙 위반을 고쳐" in calls[2][-1] and "처분" in calls[2][-1]
     assert report[2]["attempts"][-1]["problems"]
+
+
+def test_missing_disclosure_context_requests_retry_and_falls_back():
+    rec = record("풍문또는보도에대한해명(미확정)")
+    generic = "풍문 또는 보도에 대한 해명을 공시했다 [1]."
+    generate, calls = fake(generic, generic)
+
+    out, report = s.summarize_records([rec], generate)
+
+    assert out == [rec]
+    assert report[0]["method"] == "template_fallback"
+    assert "'미확정' 누락" in calls[1][-1]
 
 
 def test_m6_to_summary_input_uses_title_seen_before_cutoff(inputs, client_factory):  # noqa: F811
