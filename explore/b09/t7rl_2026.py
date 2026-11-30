@@ -10,6 +10,9 @@ r"""B-09 2026 비교: 2026년 1~11월 결과로 최종 발표 모델 고르기 (
   고른 뒤에도 처음 보는 자료는 12/1 이후 forward 성과뿐이다.
 - 가드: 1~10월 신호일은 사전등록 홀드아웃 구간이다. 그래서 사전등록 개봉일이 오늘 이전일 때만 성과를 계산한다
   (C 가드 assert_outcome_dates_allowed. t7rl.run_holdout과 같다). 11월 신호일은 forward 구간이라 가드 밖이다.
+  - 11/30 개봉 (사용자 결정): B PC의 로컬 configs/prereg.yaml 개봉일을 2026-12-01에서 2026-11-30으로 바꿔 11/30에 돌린다.
+    PM 파일이라 main 반영·기록은 PM 몫이다 (승인 대기). 결과 JSON inputs에 로컬 값(prereg_open_date)과
+    git HEAD 값(prereg_open_date_git_head), prereg 파일 지문(prereg_sha256)을 남긴다.
 
 실행 전 고정 (11/26, 결과를 보기 전)
 - 구간: 2026-01-01~11-30 신호일. 현금 100%에서 새로 시작하고, 4주 평균 순위도 이 구간 신호로만 만든다
@@ -18,6 +21,9 @@ r"""B-09 2026 비교: 2026년 1~11월 결과로 최종 발표 모델 고르기 (
   - 11/30 변경 (사용자 "11/29까지는 나왔으니까 11월 29일까지만 기준으로 모델 성능 비교하자", 결과 보기 전, 고르기 규칙은 그대로):
     성과 끝을 11/27(금) 종가로 당긴다. 11/28·29는 주말이고, 11/30 종가는 12/1 오전에 나와 기다리지 않는다.
     신호일은 그대로 1/2~11/27이고, 11/27 목표는 그대로 체결하지 않는다 (체결일 11/30이 끝날 뒤).
+    그 목표를 만들려면 엔진이 11/20→11/27 구간을 11/30까지 돌아야 해서, 목표 비중·positions·성과는 1/2~11/20(47개) 신호일로 만든다
+    (11/30 첫 본 실행이 목표 비중 단계에서 이 때문에 멈췄다. 성과 계산 전이라 원장에는 계획 행만 남았다).
+    4주 평균·버퍼 규칙·M9 일정은 뒤 신호를 쓰지 않아서 1/2~11/20 목표는 48개로 돌 때와 같다. M9 일정은 원래대로 11/27까지 만든다.
     11/20 목표는 11/23에 체결해 11/27 종가까지 잰다 (원래는 11/30 종가까지). 빠지는 것은 마지막 거래일 하루(11/30)뿐이다.
     끝날 규칙은 executed_and_last_period 하나로 정한다. 2025 리허설에서 두 가지를 본다.
     (1) 원래 규칙의 끝날(마지막 신호일의 체결일)을 주면 옛 호출과 같다. (2) 끝날을 마지막 신호일로 당기면 끝까지 돈 NAV의 앞부분과 같다.
@@ -64,7 +70,8 @@ r"""B-09 2026 비교: 2026년 1~11월 결과로 최종 발표 모델 고르기 (
                     (성과를 새로 보이지 않는다).
 결과: explore/b09/runs/y2026/ (y2026_runs.csv, y2026_judgment.json, nav_daily.csv, nav_daily_cash0.csv, positions/,
       ledger_y2026.jsonl)
-  - positions/{후보}.parquet: C에 넘길 후보별 목표 비중 (9.3절 positions, 신호일마다 CASH 행 포함·합 1, 마지막 신호일 11/27 행 포함).
+  - positions/{후보}.parquet: C에 넘길 후보별 목표 비중 (9.3절 positions, 신호일마다 CASH 행 포함·합 1).
+    11/30 변경 뒤에는 체결하는 신호일 1/2~11/20(47개)만 들어간다 (11/27 행 없음).
     11/29 추가 (PM 요청, 결과 보기 전, 고르기에 영향 없음): 성과를 재기 전에 파일로 쓰고 다시 읽어, C 재생 함수
     (c11_report.replay_candidate)가 거부하는 조건으로 확인한다. 어기면 그 파일을 지우고 멈춘다.
     파일 SHA-256은 y2026_judgment.json의 positions_files에 남긴다 (C가 입력 지문으로 대조).
@@ -153,6 +160,19 @@ def sha256(path: Path) -> str:
 
 def today_kst():
     return pd.Timestamp.now(tz="Asia/Seoul").date()
+
+
+def prereg_open_in_head() -> str | None:
+    """git HEAD의 configs/prereg.yaml 개봉일. 로컬 파일을 바꿔 돌렸는지 결과에 남기려고 읽는다 (git이 없으면 None)."""
+    import subprocess
+
+    import yaml
+
+    try:
+        out = subprocess.run(["git", "show", "HEAD:configs/prereg.yaml"], cwd=REPO, capture_output=True, check=True).stdout
+        return str(yaml.safe_load(out.decode("utf-8"))["splits"]["holdout_open_date"])
+    except (OSError, subprocess.CalledProcessError, KeyError, TypeError, ValueError):
+        return None
 
 
 def pct(x: float) -> str:
@@ -685,7 +705,7 @@ def main(argv=None) -> dict:
                                          run_date=run_date)
         except GuardViolation as e:
             raise SystemExit(f"사전등록 개봉일이 {cfg['splits']['holdout_open_date']}라 2026 성과를 계산하지 않는다 ({e}).\n"
-                             "PM이 configs/prereg.yaml splits.holdout_open_date를 2026-12-01로 바꾼 뒤 pull하고 12/1에 다시 실행한다. "
+                             "개봉일 뒤에 다시 실행한다 (개봉일은 PM이 configs/prereg.yaml splits.holdout_open_date로 정한다). "
                              "--check는 지금도 된다.") from e
 
     t_all = time.time()
@@ -729,12 +749,25 @@ def main(argv=None) -> dict:
         if not a.check:
             raise SystemExit(msg)
         print(f"  주의: {msg}", flush=True)
-    if data_end >= PERF_END:
-        ex_, lp_ = executed_and_last_period(bm.index, dates, bm.index[bm.index <= PERF_END][-1])
-        inputs_rec["executed"] = {"signals": [ex_[0], ex_[-1], len(ex_)], "last_period": list(lp_)}
+    # 11/30 변경 (끝날 11/27): 목표 비중·성과는 체결일이 끝날보다 앞선 신호일(1/2~11/20)로만 만든다.
+    # 11/27 신호는 체결일(11/30)이 끝날 뒤라 성과에 들어가지 않는다. 그 목표를 만들려면 엔진이 11/20→11/27 구간을
+    # 다음 체결일(11/30)까지 돌아야 해서 뺀다 (신호 파일 확인에는 48개 모두 넣었다). 4주 평균·버퍼 규칙·M9 일정은
+    # 뒤 신호를 쓰지 않으므로 1/2~11/20 목표는 48개로 돌 때와 같다. M9 일정은 원래대로 끝날(11/27)까지 만든다.
+    end_day = bm.index[bm.index <= PERF_END][-1]
+    run_dates, lp_run = executed_and_last_period(bm.index, dates, end_day)
+    inputs_rec["run_signal_dates"] = {"signals": [run_dates[0], run_dates[-1], len(run_dates)], "last_period": list(lp_run),
+                                      "m9_schedule_end": str(end_day.date()),
+                                      "note": "체결일이 성과 끝날보다 앞선 신호일만 쓴다 (11/27 신호는 체결일 11/30이 끝날 뒤라 뺀다)"}
+    sig_run = sig[sig["date"].isin(pd.to_datetime(run_dates))].reset_index(drop=True)
+    head_open = prereg_open_in_head()
+    inputs_rec["prereg_open_date_git_head"] = head_open
+    inputs_rec["prereg_sha256"] = sha256(Path(PREREG_PATH))
+    if head_open is not None and head_open != str(cfg["splits"]["holdout_open_date"]):
+        print(f"  주의: 로컬 configs/prereg.yaml 개봉일 {cfg['splits']['holdout_open_date']}이 git HEAD 값 {head_open}과 다르다 "
+              "(결과 JSON inputs에 둘 다 남긴다).", flush=True)
 
     px0, raw0, cd0 = t7rl.frozen_inputs(run_dir)
-    last_decision = pd.Timestamp(dates[0::t7rl.EVERY][-1])
+    last_decision = pd.Timestamp(run_dates[0::t7rl.EVERY][-1])
 
     def fred_inputs(refresh: tuple[str, ...] = ()):
         us_, cd_new_, rec_ = load_fred(fred_files(not a.no_download, refresh))
@@ -751,15 +784,16 @@ def main(argv=None) -> dict:
             raise SystemExit(f"FRED가 마지막 결정일 {last_decision.date()} 앞까지 없다: {short}")
     inputs_rec["fred"] = fred_rec
     cd = pd.concat([cd0, cd_new[cd_new.index > cd0.index.max()]]).sort_index()
-    feats = feature_table(tables["prices"], bm, members_by_date(tables["universe"], dates), risk)
+    feats = feature_table(tables["prices"], bm, members_by_date(tables["universe"], run_dates), risk)
     inputs = engine_inputs(*(tables[n] for n in ENGINE_TABLES))
-    m9 = m9_schedule(m9_id, dates[0], dates[-1])
+    m9 = m9_schedule(m9_id, run_dates[0], str(end_day.date()))
     inputs_rec["m9_record"] = m9.record
-    snaps = build_snapshots(dates, t7rl.smooth_signals(sig), feats, tables["universe"], tables["sector"], inputs.bm_close,
-                            m9.cooldown_at, risk)
-    pre_snaps = build_snapshots(dates, sig, feats, tables["universe"], tables["sector"], inputs.bm_close, m9.cooldown_at, risk)
-    print(f"입력 읽음: 2026 신호일 {len(dates)}개 ({dates[0]}~{dates[-1]}), 데이터 끝 {data_end.date()}, "
-          f"성과 끝 {PERF_END.date()}, A {a.signals}, "
+    snaps = build_snapshots(run_dates, t7rl.smooth_signals(sig_run), feats, tables["universe"], tables["sector"],
+                            inputs.bm_close, m9.cooldown_at, risk)
+    pre_snaps = build_snapshots(run_dates, sig_run, feats, tables["universe"], tables["sector"], inputs.bm_close,
+                                m9.cooldown_at, risk)
+    print(f"입력 읽음: 2026 신호일 {len(dates)}개 ({dates[0]}~{dates[-1]}), 실행 신호일 {len(run_dates)}개 "
+          f"(~{run_dates[-1]}), 데이터 끝 {data_end.date()}, 성과 끝 {PERF_END.date()}, A {a.signals}, "
           f"M9 {m9_id}, pair32 {a.p32}, 코스피 종합 끝 {inputs_rec['kospi']['last']}, CD 91일물 마지막 달 {cd_new.index[-1]}, "
           f"{time.time() - t_all:.0f}초", flush=True)
     if a.check:
@@ -770,15 +804,15 @@ def main(argv=None) -> dict:
         if k == "y_p32" and p32 is None:
             continue
         ledger_row({"event": "plan", "id": f"y2026|{k}", "track": "2026 비교 1~11월 (발표 모델 고르기)", "change": desc,
-                    "eligible": eligible, "why": "11/26 팀 합의(사용자 전달): 홀드아웃 없이 12/1에 열고 2026 1~11월 결과로 "
-                                                 "최종 발표 모델을 고른다"})
+                    "eligible": eligible, "why": "11/26 팀 합의(사용자 전달): 홀드아웃 없이 열고 2026 1~11월 결과로 "
+                                                 "최종 발표 모델을 고른다 (개봉일·실행일은 결과 JSON inputs)"})
 
     def make_engine(ledger: bool):
         alerts = {"cooldowns": m9.cooldowns, "event_liquidations": m9.liquidations} if m9.cooldowns is not None else {}
         return build_engine(inputs, cfg, record_ledger=ledger, **alerts)
 
     t = time.time()
-    run, pos = period_positions(dates, snaps, p32, make_engine, inputs.bm_close.index, cfg, px0, raw, cd,
+    run, pos = period_positions(run_dates, snaps, p32, make_engine, inputs.bm_close.index, cfg, px0, raw, cd,
                                 t7rl.load_policy(t7rl.FINAL_FOLD, run_dir), risk, pre_snaps)
     print(f"목표 비중: {', '.join(pos)} (평균 E {run.record['mean_exposure']:.2f}, {time.time() - t:.0f}초)", flush=True)
     # 1~10월 부분 = t7rl.run_holdout (사전등록 홀드아웃 구간, C가 쓸 수 있는 공식 함수)
@@ -799,7 +833,7 @@ def main(argv=None) -> dict:
     for k, p in pos.items():
         path = OUT / "positions" / f"{k}.parquet"
         try:
-            fmt = write_positions(p, dates, path)
+            fmt = write_positions(p, run_dates, path)
         except ValueError as e:
             path.unlink(missing_ok=True)  # 형식이 틀린 파일을 남기지 않는다 (잘못 넘기지 않게)
             raise SystemExit(f"{k}: C에 넘길 positions 형식이 아니다 ({e})") from e
@@ -811,8 +845,10 @@ def main(argv=None) -> dict:
     cal = pd.DatetimeIndex(inputs.bm_close.index).as_unit("ns")
     end = cal[cal <= PERF_END][-1]
     first_fill = cal[cal > pd.Timestamp(dates[0])][0]
-    # 11/30 변경: 끝날 11/27 → 체결은 11/20 목표까지(11/23 체결), 그 목표를 11/27 종가까지 잰다. 11/27 목표는 체결하지 않는다
-    executed, lp = executed_and_last_period(cal, dates, end)
+    # 11/30 변경: 끝날 11/27 → 체결은 11/20 목표까지(11/23 체결), 그 목표를 11/27 종가까지 잰다. 11/27 신호는 위에서 뺐다
+    executed, lp = executed_and_last_period(cal, run_dates, end)
+    if executed != run_dates or lp != lp_run:
+        raise SystemExit(f"끝날 규칙이 달력마다 다르다 ({run_dates[-1]}·{lp_run} vs {executed[-1]}·{lp})")
     res, navs, navs0, cash0, extra = {}, {}, {}, {}, {}
     for k, p in pos.items():
         nav, adj, cash, cd_ext, filled = run_nav(head(p, pd.Timestamp(executed[-1])), executed, make_engine, cd, lp)
