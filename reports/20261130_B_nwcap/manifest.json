@@ -1,0 +1,188 @@
+{
+ "run_id": "20261130_B_nwcap",
+ "made_by": "src/portfolio/t7nw_report.py",
+ "made": "2026-11-30",
+ "git_head": "05237ae4df529e6ac0da296049e62837c4f3ea19",
+ "purpose": "nw_cap 공식 성과 입력(C, 2016~2025 + 2026 1/5~11/27)과 forward 11/20·11/27 사후 기록(D 기록 교체, t7nw 보유 재생). 사용자 11/30 결정",
+ "files": {
+  "cd91_monthly.csv": "954f373f97d36f9fed65c3ba354d5039d8f84dfa3202d04dc52c82d813d0494f",
+  "e_path.csv": "6c817a478cd4f047cd7029d0c0d0713de7bc3e4161612491417f283d119a5bb5",
+  "ew_kospi_members.parquet": "a5d43b111623e9939b0c58ba9e0cbb7d942df5c3c113fbe5d2e9f749a29ba853",
+  "forward/positions/2026-11-20.parquet": "e00e3226698e7f7ae7e97eb8056ad283206a69b56e0de58b52e21c93be0c32f8",
+  "forward/positions/2026-11-27.parquet": "3fc1dc9c21ea0a3cc5aece4985068cb3452cb24f9526c37db6e31112b28e1551",
+  "git_commit.txt": "e7269cc81bb660df1fba189115a56be0497e55453b8c0b8c905b8185e3c80ca8",
+  "metrics.json": "5da93436fe4a4a3a4e176284d239e93f4d9b9f4b4028592b82c69d628e41e95f",
+  "nav_daily_2016_2025.csv": "5af98456c69705dd28d62ded2ce719352998b234f6784fb4040b8bb4631dd2cf",
+  "nav_daily_2026.csv": "c97971f024cb6116319e06a01b6224ab3e935b2371081d3d32c91153ef532988",
+  "positions/nw_cap_2016_2025.parquet": "d6129b77d5ad9eff56587bafe5ff571cb049a87a6c15c354c31fdb2254bfd049",
+  "positions/nw_cap_2026.parquet": "9b1fb1622bdd69792d7997c45f182d2597a9df78c7289316db48606cb56ac3d8",
+  "README.md": "9e41fdeaabb59493753112a6664c39edd4f9b55bfba46a373afa4c05c5895639"
+ },
+ "sources": {
+  "signals 2016~2025": {
+   "path": "signals/wf_20261117_A_wfnews.parquet",
+   "sha256": "010cadd58c4d3bac099382761af34587a6552f67db0f7a1805d6895cb07890ae"
+  },
+  "signals 2026": {
+   "path": "signals/wf_20261130_A_final2026.parquet",
+   "sha256": "80e4b3d58425211e673e16060e69000a7a1bc9c566766ed5983099f4e007eedf"
+  },
+  "M9 2016~2025": {
+   "path": "alerts/wf_20261112_PM_m9_b07_v1.parquet",
+   "sha256": "f537cc819973b84a84ca1ed545288795a35d225d731fdb472726cdd14166ddc9"
+  },
+  "M9 2026": {
+   "path": "alerts/wf_20261129_PM_m9_2026_v1.parquet",
+   "sha256": "f15df0b79f86ec3ef2bc646b3deaaaa8d9b77e7e9cd42b8fb0afec7b56ac849e"
+  },
+  "kospi": {
+   "path": "files/A_files/A_kospi_plain_20261130/index_kospi_plain_20261130.parquet",
+   "sha256": "cef78d8a7ee472e25993244ccf7f529fc564426a90169af05f92c7e57358b8c6"
+  },
+  "data prices": {
+   "path": "data/processed/prices.parquet",
+   "sha256": "45e6b63ea811668a7948f9747624299392e2d3b5950611b7f424b5244ad52ae3"
+  },
+  "data status": {
+   "path": "data/processed/status.parquet",
+   "sha256": "cdd09e9e2201fff5ac07126dd8f4c5553912ed2c730ef2880b10984df0b26251"
+  },
+  "data index": {
+   "path": "data/processed/index.parquet",
+   "sha256": "378fdedd66554b33f58ecf2e3a6c784f71b4b22f061b470a90fde3fe1138b424"
+  },
+  "data delisted": {
+   "path": "data/processed/delisted.parquet",
+   "sha256": "875a6a05c8464bff29fba080606f52f99d56764ecfdd44a9051f059e9a3158f8"
+  },
+  "data delisted_reused": {
+   "path": "data/processed/delisted_reused.parquet",
+   "sha256": "a73192de4525b05e626bd24bff5dc30e205546d6ed963bbaf5f9c1ff7ce80a25"
+  },
+  "data universe": {
+   "path": "data/processed/universe.parquet",
+   "sha256": "7739e6703d92fb821fa105d94c051d8fe6abdbd6ed7ce16e94a606b51c9210fb"
+  },
+  "data sector": {
+   "path": "data/processed/sector.parquet",
+   "sha256": "e2f5ab4f5dc20a65d33c7368720f995059b2d65076a2e327246b6bdbc12fdd99"
+  },
+  "data tickers": {
+   "path": "data/processed/tickers.parquet",
+   "sha256": "8560da06dcb94aa56044d447ff1694568e1475d6f66a9a42fa3dc615941e3a80"
+  }
+ },
+ "depends_on": {
+  "reports/20261120_B_t7rl": "manifest.json (wf_decisions, CD 91일물 ~2025-12)",
+  "reports/20261130_B_t7nw": "manifest.json (2026 결정 24개, 2026 CD 91일물)"
+ },
+ "inputs": {
+  "signals": {
+   "2016_2025": "20261117_A_wfnews",
+   "2026": "20261130_A_final2026"
+  },
+  "m9": {
+   "2016_2025": {
+    "applied": true,
+    "alerts_run_id": "20261112_PM_m9_b07_v1",
+    "path": "alerts/wf_20261112_PM_m9_b07_v1.parquet",
+    "sha256": "f537cc819973b84a84ca1ed545288795a35d225d731fdb472726cdd14166ddc9",
+    "alerts": 2599,
+    "cooldown_days": 3681,
+    "event_liquidations": 2333
+   },
+   "2026": {
+    "applied": true,
+    "alerts_run_id": "20261129_PM_m9_2026_v1",
+    "path": "alerts/wf_20261129_PM_m9_2026_v1.parquet",
+    "sha256": "f15df0b79f86ec3ef2bc646b3deaaaa8d9b77e7e9cd42b8fb0afec7b56ac849e",
+    "alerts": 2827,
+    "cooldown_days": 221,
+    "event_liquidations": 220
+   }
+  },
+  "signal_dates": {
+   "2016_2025": [
+    "2016-01-08",
+    "2025-12-26",
+    520
+   ],
+   "2026": [
+    "2026-01-02",
+    "2026-11-27",
+    48
+   ],
+   "2026_executed": [
+    "2026-01-02",
+    "2026-11-20",
+    47
+   ]
+  },
+  "last_period": {
+   "2016_2025": [
+    "2025-12-29",
+    "2025-12-30"
+   ],
+   "2026": [
+    "2026-11-26",
+    "2026-11-27"
+   ]
+  },
+  "buffer": {
+   "enter_rank_max": 120,
+   "exit_rank_greater_than": 180,
+   "max_holdings": 120,
+   "every": 2
+  },
+  "prereg_open_date": "2026-11-30",
+  "prereg_open_date_git_head": "2026-12-01",
+  "run_date": "2026-11-30"
+ },
+ "positions": {
+  "positions/nw_cap_2016_2025.parquet": {
+   "rows": 62170,
+   "signal_dates": 520,
+   "max_sum_gap": 2.220446049250313e-16,
+   "cash_min": 0.27552961020741895,
+   "cash_max": 0.840015439097088
+  },
+  "positions/nw_cap_2026.parquet": {
+   "rows": 5578,
+   "signal_dates": 47,
+   "max_sum_gap": 2.220446049250313e-16,
+   "cash_min": 0.462594574779717,
+   "cash_max": 0.7599999999999999
+  },
+  "forward/positions/2026-11-20.parquet": {
+   "rows": 121,
+   "signal_dates": 1,
+   "max_sum_gap": 1.1102230246251565e-16,
+   "cash_min": 0.7,
+   "cash_max": 0.7
+  },
+  "forward/positions/2026-11-27.parquet": {
+   "rows": 114,
+   "signal_dates": 1,
+   "max_sum_gap": 0.0,
+   "cash_min": 0.7000000000000001,
+   "cash_max": 0.7000000000000001
+  }
+ },
+ "checks": {
+  "e_rl_2026_vs_y_base_max_abs_diff": 0.0,
+  "2026_targets_to_close_vs_run_period": {
+   "rows": [
+    5578,
+    5578
+   ],
+   "same_keys": true,
+   "max_weight_diff": 0.0,
+   "max_exposure_diff": 0.0,
+   "same": true
+  },
+  "nw_cap_vs_goal_turnover_max_rel_diff": 0.0,
+  "ew_kospi_vs_goal_screen_max_rel_diff": 0.0,
+  "kospi_vs_goal_screen_max_rel_diff": 0.0
+ },
+ "seconds": 44.6
+}

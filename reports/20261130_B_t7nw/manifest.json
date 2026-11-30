@@ -1,0 +1,41 @@
+{
+ "model": "nw_cap",
+ "run_id": "20261130_B_t7nw",
+ "frozen": "2026-11-30",
+ "purpose": "nw_cap forward의 E_RL(T7-80-RL 폴드 2026 정책) 관측을 2026 실행에서 잇기 위한 고정 입력",
+ "files": {
+  "inputs/basket_hold_20261127.csv": "26f4e9466989d1bcf2571ff0bd795f60455367c7c888af27fd483cba409aeea2",
+  "inputs/basket_px_2026.csv": "5219cfae50cdd7bec53b763d6ee01777e3cef4017f4af0ba54c6a779aad92ccf",
+  "inputs/cd91_2026.csv": "f4c51b1b62c5ea6f4860a3c5edd5e471586f2367fdea9be0d3e6acc7a59a979d",
+  "inputs/decisions_2026.csv": "622a297b8d20af4df69f4ffe57462de2858a8d384812ef10caef6a5d8e7bc7f1"
+ },
+ "sources": {
+  "explore/b09/runs/y2026/positions/y_e1.parquet": "6ea6aec3bc5fa4272d216451ea15e85e027150cc7fc076ea728980a5b1fabd9f",
+  "explore/b09/runs/y2026/positions/y_base.parquet": "b50821ba4e8c97e15212e01af3c7d4ff0c1c9514169cec42c1f4be1563814812",
+  "explore/b09/runs/y2026/nav_daily_cash0.csv": "b2cc6ea8451de1245e5134251c2f06277bdb5b449ca5ee5236a85c8dee623cd2",
+  "explore/b09/runs/y2026/y2026_judgment.json": "939a547c4aa22e479661e74e372b0b25909f72216a6e403a19e7aefcca10c1f1",
+  "alerts/wf_20261129_PM_m9_2026_v1.parquet": "f15df0b79f86ec3ef2bc646b3deaaaa8d9b77e7e9cd42b8fb0afec7b56ac849e",
+  "explore/b09/runs/y2026/fred/VIXCLS.csv": "6f0bf4d0adcb828c8e32a729258d54508843f14110cacda4f728245327c182ba",
+  "explore/b09/runs/y2026/fred/BAA10Y.csv": "7020e46d64304399b2d6b8b4cdf3bbaed53ec346d5948561e827821c2ee113ae",
+  "explore/b09/runs/y2026/fred/DEXKOUS.csv": "78b8631b52c535788e7446e06d0dd3eb93e99a2b3925e0fba8b1665e3a71e1d8",
+  "explore/b09/runs/y2026/fred/NASDAQCOM.csv": "494cd4b8d11a54368df8bde092d0a9beaecb1760f369960f2ffac6543c2cd1de",
+  "explore/b09/runs/y2026/fred/IR3TIB01KRM156N.csv": "08f8c7f6b80a2c14fb7bd126e7ed4b0a85412820eb97cc7c82fbd72c5123437c"
+ },
+ "depends_on": {
+  "reports/20261120_B_t7rl": "manifest.json (바구니 가격 2011~2025, FRED ~2025, CD 91일물 ~2025-12, 정책)"
+ },
+ "checks": {
+  "e_2026_vs_y_base_max_abs_diff": 0.0,
+  "decisions": 24,
+  "basket_nav_vs_2026_run_max_rel_diff_to_1126": 2.6645352591003757e-15,
+  "basket_nav_20261127_rel_diff": -4.440892098500626e-16,
+  "hold_names": 80,
+  "hold_stock_weight": 1.0000000000000002,
+  "cd91_filled_months": [
+   "2026-11"
+  ],
+  "us_last_date": "2026-11-24",
+  "e_rl_20261127_check": 0.74
+ },
+ "note": "2026 실행: explore/b09/t7rl_2026.py (11/30, 성과 끝 11/27). 바구니 가격은 11/27 종가까지다. forward는 11/27 종가 보유를 다리로 들고 forward 바구니 첫 체결일부터 그 NAV를 잇는다 (t7nw.assemble_px)."
+}

@@ -1,0 +1,16 @@
+05237ae4df529e6ac0da296049e62837c4f3ea19
+uncommitted: configs/prereg.yaml
+uncommitted: docs/design_B.md
+uncommitted: docs/deviation_log.md
+uncommitted: src/portfolio/t7c53.py
+uncommitted: src/portfolio/weekly.py
+untracked: reports/20261130_B_t7nw/inputs/basket_hold_20261127.csv
+untracked: reports/20261130_B_t7nw/inputs/basket_px_2026.csv
+untracked: reports/20261130_B_t7nw/inputs/cd91_2026.csv
+untracked: reports/20261130_B_t7nw/inputs/decisions_2026.csv
+untracked: reports/20261130_B_t7nw/manifest.json
+untracked: src/portfolio/t7nw.py
+untracked: src/portfolio/t7nw_freeze.py
+untracked: src/portfolio/t7nw_report.py
+untracked: tests/portfolio/test_t7nw.py
+untracked: tests/portfolio/test_t7nw_report.py
