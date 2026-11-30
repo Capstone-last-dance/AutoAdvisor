@@ -484,6 +484,31 @@ python -m src.pipeline.forward_test --date YYYY-MM-DD --source-commit <신호를
 - 리허설은 `--no-push`로 커밋·태그까지만 한다. push만 실패하면 안내된 `git push` 명령을 직접 실행한다.
 - 마감 후 기록: 마감이 지난 신호일은 PM이 승인하고 `docs/deviation_log.md`에 그 신호일의 "마감 후 기록" 행이 있을 때만 `--late "<사유>"`로 기록한다 (`run_weekly`에도 같은 옵션). 태그는 `ft-late-YYYYMMDD`로 정식 기록과 구분하고, 커밋 메시지에 마감과 실제 기록 시각을 남긴다. `forward_log.csv`에는 적지 않고 `past_positions` 등 정식 태그 읽기에도 들어가지 않는다. 마감 전에는 쓸 수 없다.
 
+#### 주간 기록 준비 점검
+
+공식 기록 전에 실행 PC에 필요한 것이 다 있는지 한 번에 본다. API를 부르지 않고 파일도 쓰지 않는다.
+
+```bash
+python -m src.pipeline.forward_ready --date YYYY-MM-DD
+```
+
+| 항목 | 보는 것 |
+|---|---|
+| 마감 | 신호일 다음 거래일 09:00 KST까지 남은 시간. 지났으면 ❌, 12시간 안이면 ⚠️ |
+| KRX 원본 | 그 주 평일마다 일별 테이블 4개(`kospi_dd_trd`, `kosdaq_dd_trd`, `stk_bydd_trd`, `ksq_bydd_trd`), 신호일 종목 기본정보 2개 |
+| 최종 모델 | ML 신호 주에는 `models/final` 파일과 `final_sha256.json` 일치 |
+| 경보 파일 | M9 쿨다운에 필요한 날짜(신호일 포함)의 `alerts/{d}.parquet`. 신호일분은 다음 날 08:00 뒤에 만들 수 있다고 알려 준다 |
+| 공시 사전점검 | PM `disclosure_preflight`가 있으면 결과(예: 38/38). 신호일 15:30 전에 확인한다 |
+| OpenDART 키 | `.env`에 키가 있는지 (값은 보지 않는다) |
+
+❌가 하나라도 있으면 종료 코드 2다. 주간 운영 순서(12/4부터):
+
+1. 금요일(신호일) 15:30 전: 공시 사전점검을 확인한다 (`forward_ready`의 공시 항목).
+2. 토요일 오전: 윤하님 자동 업로드 `A_raw_incremental/openapi`를 `data/raw/2026-11-02/`에 합친다.
+3. 토요일 08:00 뒤: 경보 파일을 신호일까지 만든다 (`run_daily_alerts --from … --to <신호일>`).
+4. `forward_ready`가 ❌ 없이 끝나면 `forward/YYYYMMDD` 브랜치에서 `run_weekly --source-commit <main 해시>`로 기록한다.
+5. 기록 뒤 `publish_dashboard`로 대시보드를 갱신하고, 경보 파일 PR을 올린다.
+
 #### 일간 경보
 
 달력일 d 하루의 M9 경보를 `alerts/{d}.parquet`에 저장한다 (작업 D-06). 공시 수집·종목 연결·거래일 달력·같은 사건의 기존 이력은 PM M9의 `daily_alerts(d)`가 처리하고, 실행기는 결과를 저장만 한다.
