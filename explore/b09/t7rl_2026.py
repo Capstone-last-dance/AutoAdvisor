@@ -5,6 +5,7 @@ r"""B-09 2026 비교: 2026년 1~11월 결과로 최종 발표 모델 고르기 (
   → 2026 신호일은 한 번만 여는 판정 구간이 아니라, 발표 모델을 고르는 구간이다.
 - "11/30까지 받고 개봉을 12/1에" → 개봉 12/1. 공식 기록은 PM이 한다 (decisions.md, 사전등록 splits.holdout_open_date = 2026-12-01).
 - "11월까지 넓히자" → 구간은 2026-01-01~11-30 신호일(마지막 신호일 11/27)이고, 성과는 11/30 종가까지다.
+  (11/30 변경: 성과는 11/27 종가까지. 아래 '실행 전 고정' 참고)
 - 그래서 고른 모델의 2026 수치는 유리하게 치우친다. 발표·보고서에는 '2026 결과로 고른 모델'이라고 적는다.
   고른 뒤에도 처음 보는 자료는 12/1 이후 forward 성과뿐이다.
 - 가드: 1~10월 신호일은 사전등록 홀드아웃 구간이다. 그래서 사전등록 개봉일이 오늘 이전일 때만 성과를 계산한다
@@ -14,6 +15,12 @@ r"""B-09 2026 비교: 2026년 1~11월 결과로 최종 발표 모델 고르기 (
 - 구간: 2026-01-01~11-30 신호일. 현금 100%에서 새로 시작하고, 4주 평균 순위도 이 구간 신호로만 만든다
   (t7rl.run_holdout과 같은 코드 경로). 성과 구간은 첫 체결일 종가 ~ 2026-11-30 종가다.
   마지막 신호일(11/27)의 목표는 체결하지 않는다 (체결일이 끝날이다).
+  - 11/30 변경 (사용자 "11/29까지는 나왔으니까 11월 29일까지만 기준으로 모델 성능 비교하자", 결과 보기 전, 고르기 규칙은 그대로):
+    성과 끝을 11/27(금) 종가로 당긴다. 11/28·29는 주말이고, 11/30 종가는 12/1 오전에 나와 기다리지 않는다.
+    신호일은 그대로 1/2~11/27이고, 11/27 목표는 그대로 체결하지 않는다 (체결일 11/30이 끝날 뒤).
+    11/20 목표는 11/23에 체결해 11/27 종가까지 잰다 (원래는 11/30 종가까지). 빠지는 것은 마지막 거래일 하루(11/30)뿐이다.
+    끝날 규칙은 executed_and_last_period 하나로 정한다. 2025 리허설에서 두 가지를 본다.
+    (1) 원래 규칙의 끝날(마지막 신호일의 체결일)을 주면 옛 호출과 같다. (2) 끝날을 마지막 신호일로 당기면 끝까지 돈 NAV의 앞부분과 같다.
   - 1~10월 부분은 t7rl.run_holdout 결과와 같아야 한다 (기준 판·C53 목표 비중과 E 결정, 실행 때 대조).
   - 11월 CD 91일물은 아직 발표 전이라 10월 값으로 채운다 (cd91_filled_months에 기록).
 - 정책·E: 고정 파일 reports/20261120_B_t7rl의 폴드 2026 정책 (학습 2011~2023, 검증 2024~2025).
@@ -39,11 +46,11 @@ r"""B-09 2026 비교: 2026년 1~11월 결과로 최종 발표 모델 고르기 (
 - 참고: 11월 신호의 20거래일 라벨은 12월에 끝난다. C의 라벨 지표(G1·G2)는 10/30 신호까지만 잴 수 있다.
 
 입력 (12/1 실행 전에 준비)
-- 데이터: data/processed가 2026-11-30 종가까지 (A 12/1 오전 갱신)
+- 데이터: data/processed가 2026-11-27 종가까지 (A 공유 폴더 11/27판. 11/30 변경 전에는 11/30 종가)
 - --signals RUN_ID  A 최종 모델(A-08)의 2026 신호 signals/wf_{RUN_ID}.parquet (1~11월 신호일 전부, U_t 전부, signals 스키마)
 - --m9 RUN_ID       PM M9 2026 경보 alerts/wf_{RUN_ID}.parquet (1~11월). 'none'이면 M9 없이 돈다 (후보 모두 같은 조건, 기록에 남김)
 - --p32 RUN_ID      (선택) PM pair32 2026 점수 signals/wf_{RUN_ID}.parquet (1~11월). A 2026 신호와 종목·순위가 같고 급락 열만 다르다
-- --kospi PATH      (선택) 코스피 종합 (11/30까지). 없으면 files/A_files/A_kospi_plain_*/index_kospi_plain_*.parquet 중 이름이 가장 늦은 것
+- --kospi PATH      (선택) 코스피 종합 (11/27까지). 없으면 files/A_files/A_kospi_plain_*/index_kospi_plain_*.parquet 중 이름이 가장 늦은 것
 - FRED 5계열: explore/b09/runs/y2026/fred/*.csv (11/26 API로 받아 둠, 고정 입력과 겹치는 구간 차이 0).
   RL 특성은 결정일보다 앞선 미국 날짜의 값을 쓴다. 마지막 결정일(11/20) 앞 값이 모자라면 다시 받는다.
   이 PC에서는 fred.stlouisfed.org가 응답하지 않아 API 키(저장소 루트 .env의 FRED_API_KEY, git 제외)로 받는다.
@@ -62,7 +69,7 @@ r"""B-09 2026 비교: 2026년 1~11월 결과로 최종 발표 모델 고르기 (
     (c11_report.replay_candidate)가 거부하는 조건으로 확인한다. 어기면 그 파일을 지우고 멈춘다.
     파일 SHA-256은 y2026_judgment.json의 positions_files에 남긴다 (C가 입력 지문으로 대조).
   - nav_daily.csv: CD 91일물 보정 일별 NAV (후보 + 코스피 비교). nav_daily_cash0.csv: 후보별 현금 0% 엔진 NAV (보정 전).
-    11/30 추가 (C 요청 #95, 결과 보기 전): C가 재생한 현금 0% NAV와 날마다 맞대려고 남긴다. 두 파일 모두 첫 체결일 ~ 11/30이고
+    11/30 추가 (C 요청 #95, 결과 보기 전): C가 재생한 현금 0% NAV와 날마다 맞대려고 남긴다. 두 파일 모두 첫 체결일 ~ 성과 끝날(11/30 변경 뒤 11/27)이고
     정규화하지 않은 엔진 값이다 (첫 체결 직전 NAV 1에서 시작). 파일 지문은 y2026_judgment.json의 nav_files,
     FRED 파일 경로·지문은 inputs.fred에 남긴다.
 """
@@ -110,7 +117,7 @@ KOSPI_GLOB = "A_kospi_plain_*/index_kospi_plain_*.parquet"
 P32_TEST_RUN = "20261119_PM_pair32_B_test"  # 2025 리허설용 (2016~2025 시험 점수)
 PRE_OFFICIAL_RUN = "20261118_B_buffer_wf_full"  # B-07 공식 사전등록 전략 positions (2016~2025). 리허설에서 같은 코드로 대조
 SIGNAL_END = "2026-11-27"  # 11월 마지막 신호일 (11/26 사용자: 11월까지 넓힘)
-PERF_END = pd.Timestamp("2026-11-30")  # 11월 마지막 거래일 종가까지
+PERF_END = pd.Timestamp("2026-11-27")  # 성과 끝 11/27 종가 (11/30 변경, 사용자: 11/29까지 나온 데이터. 원래 11/30 종가)
 N120 = 120
 TIE = 0.0005
 TOL = 1e-12
@@ -399,6 +406,36 @@ def exposure_diff(a: pd.DataFrame, b: pd.DataFrame, dates) -> dict:
     return {"same": bool(de <= TOL and same_r), "dates": len(want), "max_exposure_diff": de, "regime_mc_same": same_r}
 
 
+def executed_and_last_period(calendar, dates, end) -> tuple[list[str], tuple[str, str]]:
+    """성과 끝날 end까지 잴 때 체결하는 신호일과 replay에 넘길 last_period (11/30 추가, 끝날 11/27로 당김).
+
+    신호일 목표는 다음 거래일 종가에 체결한다. 체결일이 end보다 앞선 신호일만 체결하고, 체결일이 end이거나 뒤인
+    신호일 목표는 체결하지 않는다 (11/26 고정 '마지막 신호일 목표는 체결하지 않는다'와 같은 규칙).
+    마지막으로 체결한 목표는 end 종가까지 잰다. run_period는 next_signal_date 다음 거래일 종가까지 평가하므로
+    end 전 거래일을 넘긴다 (buffer_wf_report.period_end와 같은 방식이고, 끝날만 해의 마지막 거래일 대신 end다).
+    end가 마지막 신호일의 체결일이면 옛 호출(모든 신호일을 last_period 없이 replay)과 같은 run_period 호출이 된다."""
+    days = pd.DatetimeIndex(pd.to_datetime(list(calendar))).sort_values()
+    end = pd.Timestamp(end)
+    if end not in days:
+        raise ValueError(f"끝날 {end.date()}이 거래일이 아니다")
+    executed = []
+    for d in dates:
+        after = days[days > pd.Timestamp(d)]
+        if len(after) == 0 or not after[0] < end:
+            break
+        executed.append(d)
+    if not executed:
+        raise ValueError(f"끝날 {end.date()} 전에 체결하는 신호일이 없다")
+    return executed, (days[days.get_loc(end) - 1].strftime("%Y-%m-%d"), end.strftime("%Y-%m-%d"))
+
+
+def prefix_same(a: pd.Series, b: pd.Series) -> bool:
+    """a가 b의 앞부분과 같은지 (날짜가 같고 값 차이 TOL 안). 끝날을 당긴 NAV를 끝까지 돈 NAV와 맞댈 때 쓴다."""
+    n = len(a)
+    return bool(0 < n <= len(b) and a.index.equals(b.index[:n])
+                and float(np.max(np.abs(a.to_numpy() - b.to_numpy()[:n]))) <= TOL)
+
+
 def run_nav(pos: pd.DataFrame, dates: list[str], make_engine, cd: pd.Series, last_period=None):
     """다시 체결한 엔진 NAV(현금 0)와 CD 91일물 보정 NAV. last_period가 없으면 마지막 신호일 목표는 체결하지 않는다."""
     eng = make_engine(True)
@@ -450,7 +487,7 @@ def kospi_navs(path: Path, days: pd.DatetimeIndex, cd: pd.Series,
     kk = k.reindex(days)
     if kk.isna().any():
         raise SystemExit(f"코스피 종합에 빈 거래일이 있다 (파일 끝 {k.index[-1].date()}, 필요 {days[-1].date()}). "
-                         "A에게 11/30까지 파일을 받아 --kospi로 준다")
+                         f"A에게 {days[-1].date()}까지 파일을 받아 --kospi로 준다")
     rk = kk.pct_change().fillna(0.0).to_numpy()
     rc = t7rl.cash_daily(days, cd)
     return {name: pd.Series(np.cumprod(1.0 + w * rk + (1.0 - w) * rc), index=days) for name, (w, _) in mixes.items()}
@@ -518,8 +555,10 @@ def rehearsal_2025() -> dict:
     run, pos = period_positions(d25, snaps, p32, engine, inputs.bm_close.index, cfg, px[px.index.year <= 2024], raw, cd91,
                                 pol25, risk, pre25)
     checks["record_same"] = all(run.record[k] == ref["record"][k] for k in ref["record"])
+    full = {}
     for name, key in (("y_base", "t7rl"), ("y_c53", "t7c53"), ("y_e1", "t7e1")):
         nav, adj, _, cd_ext, _ = run_nav(pos[name], d25, engine, cd91, lp25)
+        full[name] = (nav, adj)
         st = stats(nav, nav.index[0], nav.index[-1], cd_ext)  # 고정 리허설과 같은 식 (현금 0, 끝까지)
         checks[f"{name}_return_diff"] = abs(st["ret"] - ref[key]["return_2025"])
         checks[f"{name}_mdd_diff"] = abs(st["mdd"] - ref[key]["mdd_2025"])
@@ -562,6 +601,24 @@ def rehearsal_2025() -> dict:
     checks["positions_format"] = fmt
     checks["positions_format_ok"] = bool(len(fmt) == len(VARIANTS) and all(v == "ok" for v in fmt.values()))
 
+    # 성과 끝날 규칙 (11/30 변경: 2026 끝날을 11/27 종가로 당김). 2025로 같은 모양만 본다 (값은 보이지 않는다)
+    cal25 = pd.DatetimeIndex(inputs.bm_close.index).as_unit("ns")
+    checks["end_rule_matches_period_end"] = executed_and_last_period(cal25, d25, lp25[1]) == (d25, lp25)
+    nav_f, adj_f = full["y_base"]
+    # (1) 끝날 = 마지막 신호일 (2026 끝날 11/27과 같은 모양): 끝까지 돈 NAV의 앞부분과 같아야 한다
+    ex_c, lp_c = executed_and_last_period(cal25, d25, d25[-1])
+    nav_c, adj_c, _, _, _ = run_nav(head(pos["y_base"], pd.Timestamp(ex_c[-1])), ex_c, engine, cd91, lp_c)
+    checks["end_cut_rule"] = {"last_executed": ex_c[-1], "executed": len(ex_c), "last_period": list(lp_c)}
+    checks["end_cut_same"] = bool(nav_c.index[-1] == pd.Timestamp(d25[-1]) and prefix_same(nav_c, nav_f)
+                                  and prefix_same(adj_c, adj_f))
+    # (2) 끝날 = 마지막 신호일의 체결일 (11/30 변경 전 2026 규칙과 같은 모양): 옛 호출(last_period 없음)과 같아야 한다
+    fill_last = cal25[cal25 > pd.Timestamp(d25[-1])][0]
+    ex_o, lp_o = executed_and_last_period(cal25, d25, fill_last)
+    nav_o, adj_o, _, _, _ = run_nav(head(pos["y_base"], pd.Timestamp(ex_o[-1])), ex_o, engine, cd91, lp_o)
+    nav_old, adj_old, _, _, _ = run_nav(pos["y_base"], d25, engine, cd91)
+    checks["end_rule_old_same"] = bool(len(nav_o) == len(nav_old) and prefix_same(nav_o, nav_old)
+                                       and prefix_same(adj_o, adj_old))
+
     # 구간을 늘려도 앞부분이 같은지: 2026 실행(1~11월)을 run_holdout(1~10월)과 맞대는 것과 같은 모양을 2025로 본다.
     # M9 일정·스냅샷·엔진을 구간마다 따로 만든다 (2026에서 run_holdout이 하는 것과 같다).
     cut = pd.Timestamp("2025-10-31")
@@ -589,6 +646,7 @@ def rehearsal_2025() -> dict:
           and checks["y_n120_ran"] and checks["kospi_ran"] and checks["kospi_wbase_ran"] and checks["prefix_positions_same"]
           and checks["prefix_decisions_same"] and checks["positions_format_ok"] and checks["y_pre_ran"]
           and checks["pre_official"]["same"] and checks["pre_2025_exposure"]["same"]
+          and checks["end_rule_matches_period_end"] and checks["end_cut_same"] and checks["end_rule_old_same"]
           and all(checks[f"{n}_{m}_diff"] <= TOL for n in ("y_base", "y_c53", "y_e1") for m in ("return", "mdd")))
     checks["all_ok"] = bool(ok)
     print("2025 리허설 대조 (성과는 보이지 않음): " + json.dumps(checks, ensure_ascii=False, default=float), flush=True)
@@ -639,7 +697,8 @@ def main(argv=None) -> dict:
     bm = kospi200(tables["index"])
     data_end = pd.Timestamp(bm.index.max())
     if data_end < PERF_END:
-        msg = f"데이터가 {data_end.date()}에서 끝난다. 11/30 종가까지 필요하다 (A 12/1 오전 갱신)."
+        msg = (f"데이터가 {data_end.date()}에서 끝난다. 성과 끝 {PERF_END.date()} 종가까지 필요하다 "
+               "(A 공유 폴더 11/27판 표를 data/processed에 둔다).")
         if not a.check:
             raise SystemExit(msg)
         print(f"  주의: {msg} 지금 있는 신호일만 확인한다.", flush=True)
@@ -650,8 +709,8 @@ def main(argv=None) -> dict:
                                     "model_version": sorted(map(str, sig["model_version"].unique()))
                                     if "model_version" in sig else None},
                         "m9": m9_id, "p32": None, "signal_dates": [dates[0], dates[-1], len(dates)],
-                        "data_end": str(data_end.date()), "run_date": run_date.isoformat(),
-                        "prereg_open_date": cfg["splits"]["holdout_open_date"]}
+                        "data_end": str(data_end.date()), "perf_end": str(PERF_END.date()),
+                        "run_date": run_date.isoformat(), "prereg_open_date": cfg["splits"]["holdout_open_date"]}
     p32 = None
     if a.p32:
         p32 = read_signals(a.p32, dates)
@@ -664,6 +723,15 @@ def main(argv=None) -> dict:
     kf = pd.read_parquet(kpath, columns=["date"])
     inputs_rec["kospi"] = {"path": kpath.relative_to(REPO).as_posix() if kpath.is_relative_to(REPO) else str(kpath),
                            "sha256": sha256(kpath), "last": str(pd.to_datetime(kf["date"]).max().date())}
+    if pd.Timestamp(inputs_rec["kospi"]["last"]) < PERF_END:  # 비교 판에 필요하다. 오래 돈 뒤에 멈추지 않게 먼저 본다
+        msg = (f"코스피 종합이 {inputs_rec['kospi']['last']}에서 끝난다. {PERF_END.date()} 종가까지 필요하다 "
+               "(A에게 받아 files/A_files/A_kospi_plain_YYYYMMDD/에 두거나 --kospi로 준다).")
+        if not a.check:
+            raise SystemExit(msg)
+        print(f"  주의: {msg}", flush=True)
+    if data_end >= PERF_END:
+        ex_, lp_ = executed_and_last_period(bm.index, dates, bm.index[bm.index <= PERF_END][-1])
+        inputs_rec["executed"] = {"signals": [ex_[0], ex_[-1], len(ex_)], "last_period": list(lp_)}
 
     px0, raw0, cd0 = t7rl.frozen_inputs(run_dir)
     last_decision = pd.Timestamp(dates[0::t7rl.EVERY][-1])
@@ -690,7 +758,8 @@ def main(argv=None) -> dict:
     snaps = build_snapshots(dates, t7rl.smooth_signals(sig), feats, tables["universe"], tables["sector"], inputs.bm_close,
                             m9.cooldown_at, risk)
     pre_snaps = build_snapshots(dates, sig, feats, tables["universe"], tables["sector"], inputs.bm_close, m9.cooldown_at, risk)
-    print(f"입력 읽음: 2026 신호일 {len(dates)}개 ({dates[0]}~{dates[-1]}), 데이터 끝 {data_end.date()}, A {a.signals}, "
+    print(f"입력 읽음: 2026 신호일 {len(dates)}개 ({dates[0]}~{dates[-1]}), 데이터 끝 {data_end.date()}, "
+          f"성과 끝 {PERF_END.date()}, A {a.signals}, "
           f"M9 {m9_id}, pair32 {a.p32}, 코스피 종합 끝 {inputs_rec['kospi']['last']}, CD 91일물 마지막 달 {cd_new.index[-1]}, "
           f"{time.time() - t_all:.0f}초", flush=True)
     if a.check:
@@ -742,9 +811,11 @@ def main(argv=None) -> dict:
     cal = pd.DatetimeIndex(inputs.bm_close.index).as_unit("ns")
     end = cal[cal <= PERF_END][-1]
     first_fill = cal[cal > pd.Timestamp(dates[0])][0]
+    # 11/30 변경: 끝날 11/27 → 체결은 11/20 목표까지(11/23 체결), 그 목표를 11/27 종가까지 잰다. 11/27 목표는 체결하지 않는다
+    executed, lp = executed_and_last_period(cal, dates, end)
     res, navs, navs0, cash0, extra = {}, {}, {}, {}, {}
     for k, p in pos.items():
-        nav, adj, cash, cd_ext, filled = run_nav(p, dates, make_engine, cd)
+        nav, adj, cash, cd_ext, filled = run_nav(head(p, pd.Timestamp(executed[-1])), executed, make_engine, cd, lp)
         if nav.index[-1] < end:
             raise SystemExit(f"{k}: NAV가 {end.date()}까지 닿지 않는다 (끝 {nav.index[-1].date()})")
         res[k] = stats(adj, first_fill, end, cd_ext)
@@ -757,7 +828,7 @@ def main(argv=None) -> dict:
         navs0[k] = nav[(nav.index >= first_fill) & (nav.index <= end)]  # 현금 0% 엔진 NAV (C 재생 nav_cash0와 맞대기용)
     days = cal[(cal >= first_fill) & (cal <= end)]
     cd_k = t7rl.extend_monthly(cd, end.to_period("M"))[0]
-    filled_dates = dates[:-1]  # 마지막 신호일(11/27) 목표는 체결하지 않는다
+    filled_dates = executed  # 체결한 신호일 (마지막 신호일 11/27 목표는 체결하지 않는다)
     equity = {k: 1.0 - target_cash_mean(p, filled_dates) for k, p in pos.items()}
     mixes = equity_mixes(equity[BASE])
     bench = {}
@@ -787,6 +858,9 @@ def main(argv=None) -> dict:
     out = {"design": "explore/b09/t7rl_2026.py 머리말 (실행 전 고정 11/26)",
            "cash": "CD 91일물 (표·화면). 현금 0은 official_cash0", "period": [str(first_fill.date()), str(end.date())],
            "inputs": inputs_rec, "checks": checks, "positions_files": pos_files, "nav_files": nav_files,
+           "executed": {"signals": [executed[0], executed[-1], len(executed)], "last_period": list(lp),
+                        "rule": "체결일이 성과 끝날보다 앞선 신호일만 체결하고, 마지막 체결 목표는 끝날 종가까지 잰다 "
+                                "(11/30 변경: 끝날 11/30 → 11/27)"},
            "base": BASE, "pick": pick, "passed": passed,
            "exposure_2026": {"mean": float(e.mean()), "min": float(e.min()), "max": float(e.max()),
                              "changes": int((np.abs(np.diff(e)) > 1e-12).sum()), "decisions": int(len(e))},
