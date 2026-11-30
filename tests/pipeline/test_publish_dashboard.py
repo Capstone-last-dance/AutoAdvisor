@@ -75,6 +75,11 @@ class PublishTest(unittest.TestCase):
         self.assertIn(f"alerts/{DAY}.parquet", files)
         self.assertFalse(any(f.startswith("alerts/") and f > f"alerts/{DAY}.parquet" for f in files))
         self.assertIn("data/processed/index.parquet", files)
+        # 거래일 달력은 신호일까지만 올린다 (샘플 index는 11/13까지 있다)
+        import pandas as pd
+        deployed = pd.read_parquet(self.target / "data" / "processed" / "index.parquet")
+        self.assertEqual(deployed["date"].max(), pd.Timestamp(DAY))
+        io.validate("index", io._normalize_dates("index", deployed))
         self.assertNotIn("data/processed/news.parquet", files)           # 뉴스 원문은 빼야 한다
         self.assertIn("reports/final/kpi.csv", files)
         self.assertIn("forward_log.csv", files)

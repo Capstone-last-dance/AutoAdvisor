@@ -81,7 +81,7 @@ def publish(date: str, target: Path, push: bool = True) -> str:
         if day <= date:
             _copy_file(io.ROOT / "alerts" / f"{day}.parquet", target, required=True)
     _copy_file(io.ROOT / "forward_log.csv", target, required=True)
-    _copy_file(io.ROOT / "data" / "processed" / "index.parquet", target, required=True)
+    _write_index_until(date, target)
     final = io.ROOT / "reports" / "final"
     for name in io.list_final_reports():
         _copy_file(final / name, target, required=True)
@@ -115,6 +115,20 @@ def _official_dates(date: str) -> list[str]:
     if date not in published:
         raise PublishError(f"태그 ft-{date.replace('-', '')}가 origin에 없다. 공식 기록 push가 끝난 뒤 배포한다")
     return [day for day in recorded if day <= date and day in published]
+
+
+def _write_index_until(date: str, target: Path) -> None:
+    """거래일 달력(index)을 신호일까지만 올린다. 경보·신호와 같은 날짜까지라 대시보드 경보 기준일이 신호일과 맞는다."""
+    src = io.ROOT / "data" / "processed" / "index.parquet"
+    if not src.is_file():
+        raise PublishError("data/processed/index.parquet가 없다")
+    index = pd.read_parquet(src)
+    index = index[pd.to_datetime(index["date"]) <= pd.Timestamp(date)].reset_index(drop=True)
+    if index.empty:
+        raise PublishError(f"index에 {date} 이전 거래일이 없다")
+    dest = target / "data" / "processed" / "index.parquet"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    index.to_parquet(dest, index=False)
 
 
 def _check_target(target: Path) -> None:
