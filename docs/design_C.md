@@ -135,7 +135,9 @@ DEC-28의 재사용 종목코드 `101970`·`036220`은 구회사 폐지 기록�
   실행기는 `python -m src.backtest.c11_cli`이며, 공식 실행에서는
   `--mode 2026 --allow-holdout`, A의 시세·코스피 종합, PM M9,
   FRED CD 원본, B의 후보별 `--positions 이름=파일`과
-  `--b-nav-cd91`을 필수로 받는다. `run_at`은 KST에서 한 번 생성해
+  사전등록 전략의 `--positions prereg=파일`, `--b-nav-cd91`을 필수로 받는다.
+  사전등록 전략의 B 일별 NAV가 없으면 `--no-b-nav prereg`를 명시한다.
+  `run_at`은 KST에서 한 번 생성해
   개봉 가드와 결과 기록에 같이 쓴다. B가 현금 0% 일별 NAV를 주면
   `--b-nav-cash0`으로 후보별 최대 절대 차이도 기록한다.
   2025 리허설 모드는 같은 C 엔진 경로를 사용하며, 코스피 종합 파일이

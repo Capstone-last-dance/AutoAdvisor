@@ -23,7 +23,7 @@ from src.portfolio.engine_adapter import build_engine, engine_inputs
 from src.portfolio.t7rl import cd91_from_fred_csv, read_cd91, E_C53
 
 MARKET_TABLES = ("prices", "status", "index", "delisted", "delisted_reused")
-OFFICIAL_CANDIDATES = frozenset({"y_base", "y_p32", "y_n120", "y_c53", "y_e1"})
+OFFICIAL_CANDIDATES = frozenset({"y_base", "y_p32", "y_n120", "y_c53", "y_e1", "prereg"})
 
 
 def _named_paths(values: list[str], label: str) -> dict[str, Path]:
@@ -83,8 +83,13 @@ def run(args: argparse.Namespace) -> Path:
 
     positions_paths = _named_paths(args.positions, "후보 비중")
     no_m9 = set(args.no_m9)
+    no_b_nav = set(args.no_b_nav)
     if no_m9 - positions_paths.keys():
         raise ValueError(f"--no-m9 후보가 positions에 없습니다: {sorted(no_m9 - positions_paths.keys())}")
+    if no_b_nav - positions_paths.keys():
+        raise ValueError(f"--no-b-nav 후보가 positions에 없습니다: {sorted(no_b_nav - positions_paths.keys())}")
+    if args.mode == "2026" and no_b_nav - {"prereg"}:
+        raise ValueError("2026 B 후보의 일별 NAV 대조는 생략할 수 없습니다")
     if args.mode == "2026" and not OFFICIAL_CANDIDATES.issubset(positions_paths):
         raise ValueError(f"2026 후보 파일이 부족합니다: {sorted(OFFICIAL_CANDIDATES - positions_paths.keys())}")
     if len(positions_paths) < 2:
@@ -140,10 +145,10 @@ def run(args: argparse.Namespace) -> Path:
             first_fill = result["first_fill"]
         elif result["first_fill"] != first_fill:
             raise ValueError("후보별 첫 체결일이 다릅니다")
-        if b_cd is not None:
+        if b_cd is not None and name not in no_b_nav:
             result["b_cd91_nav_max_abs_diff"] = _compare_nav(nav.rename(columns={"nav_cd91": name}),
                                                                b_cd, name, name, paths["b_nav_cd91"])
-        if b_raw is not None:
+        if b_raw is not None and name not in no_b_nav:
             result["b_cash0_nav_max_abs_diff"] = _compare_nav(nav.rename(columns={"nav_cash0": name}),
                                                                 b_raw, name, name, paths["b_nav_cash0"])
         reports[name] = result
@@ -192,6 +197,7 @@ def main() -> None:
     parser.add_argument("--kospi", help="2026 공식 비교에는 코스피 종합 가격 파일이 필수")
     parser.add_argument("--positions", action="append", required=True, help="이름=positions.parquet, 후보별 반복")
     parser.add_argument("--no-m9", action="append", default=[], help="M9 미적용 비교판 이름, 후보별 반복")
+    parser.add_argument("--no-b-nav", action="append", default=[], help="B 일별 NAV가 없는 비교판 이름, 후보별 반복")
     parser.add_argument("--b-nav-cd91", help="B 후보별 CD 보정 NAV 열이 있는 CSV")
     parser.add_argument("--b-nav-cash0", help="B 후보별 현금 0%% 일별 NAV 열이 있는 CSV")
     parser.add_argument("--end-date", required=True)
