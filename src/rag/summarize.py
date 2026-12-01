@@ -8,8 +8,12 @@ M6 템플릿 근거(`evidence/{t}.jsonl`)의 출처 공시만 입력으로 오�
   정보가 들어갈 수 없다.
 - 검사: 3문장 이하 / 모든 문장이 실제 출처 번호로 끝나는 평서문 / 모든 출처 인용 / 문장의 낱말(조사·서술어 제외)이
   모두 인용 제목에 있음 / 출처에 없는 숫자 없음 / 금지 표현(가격 전망·매수·매도 권유·평가) 없음 /
-  인용 제목에 없는 '정정·철회·취소·연장' 없음 / 정정 상태와 종속회사·자회사 주체를 문장에 보존.
+  인용 제목에 없는 '정정·철회·취소·연장' 없음 / 정정 상태, 공시 주체, 미확정·상장폐지 사유·실질심사 문맥 보존.
 - 위반이면 이유를 알려 한 번 다시 쓰게 하고, 그래도 위반이면 템플릿을 쓴다.
+- 뉴스(출처 type "news")는 LLM에 넣지 않는다. LLM은 공시 출처만 요약하고, 템플릿의 뉴스 줄(`최근 20거래일 뉴스:`로
+  시작하는 기사 제목 줄 또는 '기사 없음'·'수집되지 않은 기간' 줄)을 그대로 뒤에 붙인다. 뉴스 번호는 공시 뒤에 이어져
+  있어 바뀌지 않는다. 11/30 리허설에서 뉴스를 함께 넣으면 1.7B 모델이 뉴스 예시를 베끼고 공시 요약까지 틀려
+  (뉴스 레코드 40건 중 통과 7건) 이렇게 나눴다. 공시가 없고 뉴스만 있으면 템플릿을 그대로 둔다.
 - 레코드 필드는 바꾸지 않는다(`io.EVIDENCE_KEYS`). 결과는 PM-13 채점 전까지 공식 근거와 따로
   `evidence/llm/{t}.jsonl`에 쓰고, 레코드별 방법·위반 이유는 `evidence/llm/{t}.report.json`에 남긴다.
 - 이 모듈은 표준 라이브러리만 쓴다. torch·transformers는 `load_generator`에서만 읽는다(GPU 환경용).
@@ -61,6 +65,7 @@ _FUNCTION_WORDS = {"공시했다", "안내했다", "정정했다", "보고했다
                    "을", "를", "이", "가", "은", "는", "의", "에", "와", "과", "로", "으로", "도"}
 _PARTICLE = re.compile(r"(?:으로|에서|에게|을|를|이|가|은|는|의|에|와|과|로|도)$")
 _VERB_TAIL = re.compile(r"(?:공시|안내|정정|보고|제출|신고|발표)+$")
+_DISCLOSURE_CONTEXT = ("미확정", "상장폐지 사유 발생", "상장적격성 실질심사")
 
 
 # ---------------------------------------------------------------------------
@@ -68,8 +73,12 @@ _VERB_TAIL = re.compile(r"(?:공시|안내|정정|보고|제출|신고|발표)+$
 # ---------------------------------------------------------------------------
 
 def user_prompt(record: dict) -> str:
+    sources = record["sources"]
     lines = [f"신호일: {record['date']}", "공시 목록:"]
-    lines += [f"[{s['n']}] {s['timestamp'][:10]} {s['title']}" for s in record["sources"]]
+    lines += [f"[{s['n']}] {s['timestamp'][:10]} {s['title']}" for s in sources]
+    context = _disclosure_context([source["title"] for source in sources])
+    if context:
+        lines.append(f"다음 표현은 해당 공시를 인용하는 문장에 남겨라: {', '.join(context)}.")
     lines.append("위 공시를 규칙에 따라 요약하라.")
     return "\n".join(lines)
 
@@ -88,6 +97,11 @@ def sentences(text: str) -> list[str]:
 
 def _norm(text: str) -> str:
     return re.sub(r"[^0-9A-Za-z가-힣]", "", text.replace("ㆍ", "").replace("·", "").replace("・", "")).lower()
+
+
+def _disclosure_context(titles: list[str]) -> list[str]:
+    normalized_titles = [_norm(title) for title in titles]
+    return [phrase for phrase in _DISCLOSURE_CONTEXT if any(_norm(phrase) in title for title in normalized_titles)]
 
 
 def _in_title(token: str, title: str, max_gap: int = 4) -> bool:
@@ -151,7 +165,8 @@ def check(summary: str, record: dict) -> list[str]:
             continue
         if not re.search(r"다\s*(?:\[\d+\]\s*)+[.。]?$", p):
             problems.append(f"평서문(~다)으로 끝나지 않는 문장: {p[:40]}")
-        titles = " ".join(by_n[n] for n in sorted(cites))
+        cited_titles = [by_n[n] for n in sorted(cites)]
+        titles = " ".join(cited_titles)
         missing = unsupported_tokens(p, titles)
         if missing:
             problems.append(f"인용 공시 제목에 없는 말 {missing}: {p[:40]}")
@@ -162,6 +177,9 @@ def check(summary: str, record: dict) -> list[str]:
             problems.append(f"정정 공시를 정정이라고 쓰지 않은 문장: {p[:40]}")
         normalized_part = _norm(p)
         normalized_titles = _norm(titles)
+        for phrase in _disclosure_context(cited_titles):
+            if _norm(phrase) not in normalized_part:
+                problems.append(f"인용 공시의 '{phrase}' 누락: {p[:40]}")
         for subject in ("종속회사", "자회사"):
             if f"{subject}의주요경영사항" in normalized_titles and subject not in normalized_part:
                 problems.append(f"공시 주체인 '{subject}'를 빠뜨린 문장: {p[:40]}")
@@ -202,14 +220,29 @@ def clean(raw: str) -> str:
 Generator = Callable[[list[dict]], str]
 
 
+NEWS_LINE = "최근 20거래일 뉴스:"
+
+
+def disclosure_part(record: dict) -> tuple[dict, list[str]]:
+    """(공시 출처만 남긴 레코드, 템플릿의 뉴스 줄). LLM은 앞의 것만 보고, 뉴스 줄은 그대로 붙인다."""
+    sources = [s for s in record["sources"] if s.get("type", "disclosure") != "news"]
+    news_lines = [line for line in record["summary"].splitlines() if line.startswith(NEWS_LINE)]
+    return {**record, "sources": sources}, news_lines
+
+
 def summarize_records(records: list[dict], generate: Generator, retries: int = 1) -> tuple[list[dict], list[dict]]:
-    """레코드마다 LLM 요약을 시도해 (새 레코드 목록, 레코드별 기록)을 돌려준다. 새 레코드는 summary만 다르다."""
+    """레코드마다 LLM 요약을 시도해 (새 레코드 목록, 레코드별 기록)을 돌려준다. 새 레코드는 summary만 다르다.
+
+    LLM은 공시 출처만 요약하고 뉴스 줄은 템플릿 그대로 붙인다(머리말 참고).
+    """
     out, report = [], []
-    for rec in records:
-        row = {"date": rec["date"], "ticker": rec["ticker"], "n_sources": len(rec["sources"]), "attempts": []}
+    for full in records:
+        rec, news_lines = disclosure_part(full)
+        row = {"date": full["date"], "ticker": full["ticker"], "n_sources": len(full["sources"]),
+               "n_news": len(full["sources"]) - len(rec["sources"]), "attempts": []}
         if not rec["sources"]:
-            out.append(dict(rec))
-            report.append({**row, "method": "template_no_sources"})
+            out.append(dict(full))
+            report.append({**row, "method": "template_news_only" if row["n_news"] else "template_no_sources"})
             continue
         messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user_prompt(rec)}]
         for _ in range(retries + 1):
@@ -226,7 +259,8 @@ def summarize_records(records: list[dict], generate: Generator, retries: int = 1
         last = row["attempts"][-1]
         ok = not last["problems"]
         method = ("llm" if len(row["attempts"]) == 1 else "llm_retry") if ok else "template_fallback"
-        out.append({**rec, "summary": last["summary"] if ok else rec["summary"]})
+        summary = "\n".join([last["summary"], *news_lines]) if ok else full["summary"]
+        out.append({**full, "summary": summary})
         report.append({**row, "method": method})
     return out, report
 

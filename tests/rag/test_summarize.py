@@ -67,6 +67,41 @@ def test_subsidiary_remains_the_subject(company):
     assert s.check(f"{company}의 타법인 주식 및 출자증권 취득 결정을 공시했다 [1].", rec) == []
 
 
+@pytest.mark.parametrize("title, short, faithful, phrase", [
+    (
+        "풍문또는보도에대한해명(미확정)",
+        "풍문 또는 보도에 대한 해명을 공시했다 [1].",
+        "풍문 또는 보도에 대한 미확정 해명을 공시했다 [1].",
+        "미확정",
+    ),
+    (
+        "주권매매거래정지기간변경 (상장폐지 사유 발생)",
+        "주권 매매 거래 정지 기간 변경을 공시했다 [1].",
+        "상장폐지 사유 발생과 주권 매매 거래 정지 기간 변경을 공시했다 [1].",
+        "상장폐지 사유 발생",
+    ),
+    (
+        "기타시장안내 (상장적격성 실질심사 대상결정 기한 안내)",
+        "기타 시장 안내를 공시했다 [1].",
+        "상장적격성 실질심사 대상 결정 기한을 안내했다 [1].",
+        "상장적격성 실질심사",
+    ),
+])
+def test_summary_preserves_material_disclosure_context(title, short, faithful, phrase):
+    rec = record(title)
+    assert f"남겨라: {phrase}." in s.user_prompt(rec)
+    assert any(f"'{phrase}' 누락" in problem for problem in s.check(short, rec))
+    assert s.check(faithful, rec) == []
+
+
+def test_disclosure_context_is_required_for_each_sentence_that_cites_it():
+    rec = record("풍문또는보도에대한해명(미확정)", "기업설명회(IR)개최")
+    generic = "풍문 또는 보도에 대한 해명을 공시했다 [1][2]."
+    another = "미확정 해명을 공시했다 [1]."
+    assert any("'미확정' 누락" in problem for problem in s.check(f"{generic} {another}", rec))
+    assert "다음 표현" not in s.user_prompt(record("기업설명회(IR)개최"))
+
+
 def test_every_source_cited_and_at_most_three_sentences():
     rec = record("기업설명회(IR)개최(안내공시)", "주주총회소집결의")
     assert any("인용하지 않은 출처 [2]" in p for p in s.check("기업설명회 개최를 안내했다 [1].", rec))
@@ -111,6 +146,18 @@ def test_summarize_records_pass_retry_fallback_and_no_sources():
     assert report[2]["attempts"][-1]["problems"]
 
 
+def test_missing_disclosure_context_requests_retry_and_falls_back():
+    rec = record("풍문또는보도에대한해명(미확정)")
+    generic = "풍문 또는 보도에 대한 해명을 공시했다 [1]."
+    generate, calls = fake(generic, generic)
+
+    out, report = s.summarize_records([rec], generate)
+
+    assert out == [rec]
+    assert report[0]["method"] == "template_fallback"
+    assert "'미확정' 누락" in calls[1][-1]
+
+
 def test_m6_to_summary_input_uses_title_seen_before_cutoff(inputs, client_factory):  # noqa: F811
     """C #71 리뷰: 같은 공시의 제목이 컷오프 전·후에 다르면, M6 근거와 요약기 입력에는 컷오프 전 제목만 들어간다.
 
@@ -137,7 +184,9 @@ def test_m6_to_summary_input_uses_title_seen_before_cutoff(inputs, client_factor
 
     generate, _ = fake("자기주식 취득 결정을 공시했다 [1].")
     out, report = s.summarize_records([rec], generate)
-    assert report[0]["method"] == "llm" and out[0]["summary"] == "자기주식 취득 결정을 공시했다 [1]."
+    assert report[0]["method"] == "llm"
+    assert out[0]["summary"].splitlines() == ["자기주식 취득 결정을 공시했다 [1].",
+                                              "최근 20거래일 뉴스: 수집되지 않은 기간입니다."]   # 뉴스 런 없음
 
 
 def test_main_writes_separate_llm_file_and_report(tmp_path, monkeypatch):
@@ -162,3 +211,59 @@ def test_read_records_rejects_other_fields(tmp_path):
     path.write_text(json.dumps({"date": "2026-11-27", "ticker": "000001"}) + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match="필드"):
         s.read_records(path)
+
+
+# ---------------------------------------------------------------------------
+# 뉴스 출처 (PM-11 뉴스 근거): LLM은 공시만 요약하고 뉴스 줄은 템플릿 그대로 붙인다. 제목은 가짜다.
+# ---------------------------------------------------------------------------
+
+def with_news(rec, *headlines, status=None):
+    lines = rec["summary"].splitlines()
+    for title in headlines:
+        n = len(rec["sources"]) + 1
+        rec["sources"].append({"n": n, "type": "news", "id": f"bigkinds:{n:08d}", "title": title, "url": None,
+                               "timestamp": "2026-11-26T23:59:59+09:00"})
+        lines.append(f"최근 20거래일 뉴스: {title} (가짜일보, 2026-11-26) [{n}]")
+    if status:
+        lines.append(f"최근 20거래일 뉴스: {status}")
+    return {**rec, "summary": "\n".join(lines)}
+
+
+def test_llm_sees_only_disclosures_and_news_lines_are_appended_verbatim():
+    rec = with_news(record("자기주식취득결정"), "가짜전자, 신규 공장 착공", "가짜전자 해외 법인 설립")
+    generate, calls = fake("자기주식 취득 결정을 공시했다 [1].")
+
+    out, report = s.summarize_records([rec], generate)
+
+    assert report[0]["method"] == "llm" and report[0]["n_news"] == 2
+    system, user = calls[0]
+    assert "자기주식취득결정" in user and "가짜전자" not in system + user and "[2]" not in user
+    assert out[0]["summary"].splitlines() == [
+        "자기주식 취득 결정을 공시했다 [1].",
+        "최근 20거래일 뉴스: 가짜전자, 신규 공장 착공 (가짜일보, 2026-11-26) [2]",
+        "최근 20거래일 뉴스: 가짜전자 해외 법인 설립 (가짜일보, 2026-11-26) [3]",
+    ]
+    assert out[0]["sources"] == rec["sources"]
+    io._validate_evidence(out, rec["date"])
+
+
+def test_news_status_line_is_kept_after_llm_summary():
+    rec = with_news(record("자기주식취득결정"), status="수집되지 않은 기간입니다.")
+    generate, _ = fake("자기주식 취득 결정을 공시했다 [1].")
+    out, _ = s.summarize_records([rec], generate)
+    assert out[0]["summary"].splitlines() == ["자기주식 취득 결정을 공시했다 [1].",
+                                              "최근 20거래일 뉴스: 수집되지 않은 기간입니다."]
+
+
+def test_news_only_record_keeps_template_without_calling_llm():
+    rec = with_news({**record(), "summary": "최근 20거래일 공시: 조회된 근거가 없습니다."}, "가짜전자, 신규 공장 착공")
+    generate, calls = fake()
+    out, report = s.summarize_records([rec], generate)
+    assert calls == [] and out == [rec] and report[0]["method"] == "template_news_only"
+
+
+def test_failed_disclosure_summary_falls_back_to_full_template_with_news():
+    rec = with_news(record("자기주식취득결정"), "가짜전자, 신규 공장 착공")
+    generate, _ = fake("주가 상승이 기대된다 [1].", "주가 상승이 기대된다 [1].")
+    out, report = s.summarize_records([rec], generate)
+    assert report[0]["method"] == "template_fallback" and out == [rec]
