@@ -1,6 +1,6 @@
 r"""run_weekly 4·5단계 (2026-12-04 신호일부터): B forward 모델 nw_cap의 공식 목표 비중 (B 소유).
 
-결정 (2026-11-30 사용자, PM 승인 대기)
+결정 (2026-11-30 사용자, PM 승인 DEC-39 2026-12-01)
 - "우리의 forward model로는 nw_cap을 사용하자", "A안으로 가자. 즉 portfolio에서 표시되는 주식 비중은 nw_cap 모델의
   비중으로 결정되는 걸로" → START(12/4) 신호일부터 공식 positions/{t}.parquet(대시보드 '모델 포트폴리오', forward 기록)을
   이 규칙으로 만든다. 그 전 신호일은 사전등록 버퍼 규칙 그대로다 (weekly.m4_step). B 병행 T7-80-C53은 11/27로 끝낸다.
@@ -9,6 +9,7 @@ r"""run_weekly 4·5단계 (2026-12-04 신호일부터): B forward 모델 nw_cap�
 - "두번의 forward test는 사후 기록으로 nw_cap을 사용한 값으로 교체하자" → 11/20·11/27 forward 기록(마감 후 기록)은
   nw_cap 사후 기록으로 본다. 값은 2026 nw_cap 백테스트를 11/27 종가까지 이은 목표다 (reports/20261130_B_nwcap/forward/,
   src/portfolio/t7nw_report.py). 실제 보유 재생에 이 두 기록을 넣어 12/4는 11/27 보유에서 이어진다.
+  forward 기록 자체(ft-late-* 태그·positions)는 바꾸지 않는다 (12/1 D 제안, PM DEC-39. 6.8절 '커밋한 신호는 고치지 않는다').
 
 규칙 (목표 실험 3 nw_cap과 같다. 같은 입력이면 build_positions_capped와 같은 positions, tests/portfolio/test_t7nw.py)
 - 순위: 종목마다 rank_score를 ML 신호일(ml_signals_from부터, 게시된 정식 forward 태그 + t) 중 최근 4개 평균으로 바꾸고
@@ -32,7 +33,7 @@ r"""run_weekly 4·5단계 (2026-12-04 신호일부터): B forward 모델 nw_cap�
   - 미국 값: FRED VIXCLS·BAA10Y·DEXKOUS·NASDAQCOM. 2025년까지는 고정 파일, 그 뒤는 실행 때 내려받는다 (data/raw/fred,
     FRED_API_KEY가 있으면 API, 없으면 fredgraph.csv. 실패하면 지난 내려받기 파일). CD 91일물은 2026-11까지 고정, 그 뒤는 내려받기.
   - E_RL을 구하지 못하면 (FRED·정책·고정 파일 문제) E_RL = 1로 보고 E = E_M8로 기록하고 deviation으로 남긴다
-    (RECORD_WITHOUT_RL. M9가 없을 때의 PM 11/9 결정과 같은 방식, PM 승인 대기).
+    (RECORD_WITHOUT_RL. M9가 없을 때의 PM 11/9 결정과 같은 방식, PM 승인 DEC-39).
 - 기록: positions 9.3절 열 (constructor = buffer, exposure = 위 E, regime_mc = M8 Step 5), CASH 행 포함, 합 1.
 
 고정 입력 reports/20261130_B_t7nw/ (src/portfolio/t7nw_freeze.py가 만든다, SHA-256은 manifest.json).
