@@ -196,6 +196,16 @@ class ForwardCommitMemoTest(unittest.TestCase):
                          "- M9 체결 지도 없이 계산 (PM 11/9 결정)\n"
                          "- 그 밖의 이탈")
 
+    def test_nw_cap_fallback_has_fixed_reason(self):
+        note = (f"{DAY}: nw_cap E_RL 없이 계산했다 (E = E_M8, RlInputUnavailable: C:\\Users\\some one\\fred). "
+                "RL 입력(FRED·정책·고정 파일) 문제. DEC-39 대체 규칙, deviation log에 남긴다")
+        with mock.patch.object(rw.forward_test, "record", return_value="h") as record:
+            rw.forward_test_commit(self.ctx(deviations=[note]))
+        memo = record.call_args.kwargs["memo"]
+        self.assertIn("- nw_cap E_RL 없이 E = E_M8로 계산 (DEC-39 대체 규칙)", memo)
+        self.assertNotIn("some one", memo)
+        self.assertNotIn("그 밖의 이탈", memo)
+
     def test_details_stay_in_local_log(self):
         ctx = self.ctx(deviations=self.NOTES)
         with mock.patch.object(rw.forward_test, "record", return_value="h"), \
