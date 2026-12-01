@@ -39,10 +39,10 @@ CODE_FILES = (
     "src/portfolio/__init__.py", "src/portfolio/params.py",
     "configs/prereg.yaml",
 )
-CODE_DIRS = ("app",)
+CODE_DIRS = ("app", ".streamlit")   # .streamlit은 추적되는 파일(config.toml 테마)만 올라간다. secrets.toml은 Git 밖이다
 # 배포 저장소에서 이 스크립트가 관리하는 경로. 다시 돌리면 모두 지우고 새로 쓴다.
 MANAGED = ("app", "src", "configs", "signals", "positions", "alerts", "evidence", "data", "reports",
-           "forward_log.csv", "requirements.txt")
+           "forward_log.csv", "requirements.txt", ".streamlit/config.toml")
 # Cloud에 설치할 패키지 (requirements.txt의 고정 버전을 그대로 쓴다)
 PACKAGES = ("numpy", "pandas", "pyarrow", "streamlit", "PyYAML")
 

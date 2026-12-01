@@ -88,6 +88,19 @@ class PublishTest(unittest.TestCase):
         self.assertNotIn("torch", req)
         self.assertIn(f"배포: 신호일 {DAY}", git(self.tmp / "deploy.git", "log", "-1", "--format=%s"))
 
+    def test_streamlit_theme_goes_but_secrets_do_not(self):
+        st_dir = self.src / ".streamlit"
+        st_dir.mkdir()
+        (st_dir / "config.toml").write_text('[theme]\nbase = "dark"\n', encoding="utf-8")
+        (st_dir / "secrets.toml").write_text('KEY = "secret"\n', encoding="utf-8")
+        (self.src / ".gitignore").write_text(".streamlit/secrets.toml\n", encoding="utf-8")
+        git(self.src, "add", ".gitignore", ".streamlit/config.toml")
+        git(self.src, "commit", "-q", "-m", "theme")
+        pd_.publish(DAY, self.target)
+        files = self.deployed()
+        self.assertIn(".streamlit/config.toml", files)
+        self.assertNotIn(".streamlit/secrets.toml", files)
+
     def test_deployed_dashboard_imports(self):
         # 올린 코드만으로 대시보드가 import되는지 본다 (CODE_FILES 누락 확인)
         pd_.publish(DAY, self.target, push=False)
