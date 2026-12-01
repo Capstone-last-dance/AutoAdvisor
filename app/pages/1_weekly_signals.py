@@ -5,28 +5,47 @@ import streamlit as st
 
 import dashboard as ui
 
-latest = ui.start_page("이번 주 신호")
+latest = ui.start_page("이번 주 신호", "급락 위험이 큰 종목은 먼저 거르고, 나머지 종목에서 진입 후보를 고릅니다.")
+
+PROB = st.column_config.ProgressColumn("급락 확률", min_value=0.0, max_value=1.0, format="percent", color="red")
+SCORE = st.column_config.ProgressColumn("순위 점수", min_value=0.0, max_value=1.0, format="%.3f", color="green")
+WEIGHT = st.column_config.ProgressColumn("목표 비중", min_value=0.0, max_value=0.2, format="percent", color="blue")
+CODE = st.column_config.TextColumn("종목코드")
 
 if latest is None:
     st.info("아직 신호 파일이 없습니다.")
 else:
     signals = ui.read("signals", latest)
+    positions = ui.read("positions", latest)
 
     if signals is not None:
-        st.subheader("진입 금지 경보")
         flagged = signals[signals["crash_flag"] == 1].sort_values("crash_prob", ascending=False)
+        stocks = None if positions is None or positions.empty else positions[positions["ticker"] != "CASH"]
+        days = ui.cooldown_days()
+        window = ui.alert_window(days, until=latest)
+        cooldown = ui.m9_cooldown(latest) if window is not None and window.complete else None
+        candidates = ui.entry_candidates(signals, cooldown) if cooldown is not None else None
+        ui.cards([
+            ("분석 종목", len(signals), "종목", f"신호일 {latest}", "blue"),
+            ("진입 금지 경보", len(flagged), "종목", "예측 급락 확률 상위 10%", "red"),
+            ("진입 후보", "보류" if candidates is None else len(candidates), "" if candidates is None else "종목",
+             "경보·쿨다운 제외 후 순위 상위", "green"),
+            ("모델 포트폴리오 현금", "-" if stocks is None else f"{1 - stocks['target_weight'].sum():.0%}", "",
+             "-" if stocks is None else f"보유 {len(stocks)}종목 · E_t {positions['exposure'].iloc[0]:.2f}", "violet"),
+        ])
+
+        ui.section("진입 금지 경보", "20거래일 내 지수 대비 −15%p 이상 급락할 확률이 높은 종목",
+                   ui.badge(f"{len(flagged)}종목", "red"))
         if flagged.empty:
             st.write("이번 신호일에는 진입 금지 경보가 없습니다.")
         else:
             st.dataframe(pd.DataFrame({
                 "종목코드": flagged["ticker"],
                 "crash_prob": flagged["crash_prob"],
-            }), hide_index=True)
+            }), hide_index=True, column_config={"종목코드": CODE, "crash_prob": PROB})
 
-        st.subheader("진입 후보")
-        days = ui.cooldown_days()
-        window = ui.alert_window(days, until=latest)
-        cooldown = ui.m9_cooldown(latest) if window is not None and window.complete else None
+        ui.section("진입 후보", f"경보 종목과 M9 쿨다운 종목을 뺀 상위 {ui.CANDIDATE_COUNT}종목",
+                   ui.badge("순위 상위", "green"))
         if window is None:
             st.warning("거래일 자료(index)가 없어 진입 후보 계산을 보류합니다.")
         elif not window.complete:
@@ -35,17 +54,16 @@ else:
         elif cooldown is None:
             st.warning("M9 쿨다운을 계산하지 못해 진입 후보 계산을 보류합니다.")
         else:
-            candidates = ui.entry_candidates(signals, cooldown)
             st.caption(f"진입 금지 경보 종목과, 다음 거래일에 M9 쿨다운으로 신규 진입이 금지된 종목을 "
                        f"뺀 상위 {ui.CANDIDATE_COUNT}종목입니다.")
             st.dataframe(pd.DataFrame({
                 "rank": candidates["rank"],
                 "종목코드": candidates["ticker"],
                 "rank_score": candidates["rank_score"],
-            }), hide_index=True)
+            }), hide_index=True,
+                column_config={"rank": st.column_config.NumberColumn("순위"), "종목코드": CODE, "rank_score": SCORE})
 
-    st.subheader("모델 포트폴리오")
-    positions = ui.read("positions", latest)
+    ui.section("모델 포트폴리오", "버퍼 규칙과 리스크 레이어를 거친 목표 비중", ui.badge("정보 제공용", "blue"))
     if positions is None or positions.empty:
         st.info("이번 신호일의 모델 포트폴리오는 아직 없습니다.")
     else:
@@ -57,6 +75,6 @@ else:
         st.dataframe(pd.DataFrame({
             "종목코드": stocks["ticker"],
             "목표 비중": stocks["target_weight"],
-        }), hide_index=True)
+        }), hide_index=True, column_config={"종목코드": CODE, "목표 비중": WEIGHT})
 
 ui.end_page()
