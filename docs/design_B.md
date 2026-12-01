@@ -996,9 +996,13 @@ B-05 완료 기준 확인 (`env_check.py`):
     - 미국 값(VIXCLS·BAA10Y·DEXKOUS·NASDAQCOM)과 CD 91일물:
       - 2025년까지(CD 91일물은 2026-11까지)는 고정 파일, 그 뒤는 실행 때 내려받는다 (`data/raw/fred`, git 밖).
       - `FRED_API_KEY`가 있으면 API, 없으면 fredgraph.csv를 쓴다. 실패하면 지난 내려받기 파일을 쓴다.
+      - 값이 있는 행이 없는 응답(`observations: []` 등)은 실패로 본다. 캐시보다 짧은 응답(값이 있는 마지막 날이 더 이름)으로도 캐시를 덮지 않는다.
+        파일은 임시 파일에 다 쓴 뒤 바꿔 넣는다. 캐시에도 값이 없으면 FRED 문제로 본다 (A #108 리뷰, 12/1).
       - 결정일 앞 마지막 VIX가 10일보다 오래되면 쓰지 않는다.
-    - E_RL을 구하지 못하면 (FRED·정책·고정 파일 문제) E = E_M8로 기록한다. 경고하고 `ctx.memory["deviations"]`에 남긴다 (`RECORD_WITHOUT_RL`).
+    - E_RL 입력(FRED·정책·고정 파일)을 읽지 못하면 E = E_M8로 기록한다. 경고하고 `ctx.memory["deviations"]`에 남긴다 (`RECORD_WITHOUT_RL`).
       M9가 없을 때의 PM 11/9 결정과 같은 방식이고, 이 대체 규칙도 PM이 승인했다 (DEC-39, 12/1). 키가 든 주소는 오류 문장·로그에 남기지 않는다.
+      대체는 입력 읽기에서 난 오류(`RlInputUnavailable`, `FredUnavailable` 포함)에만 쓴다. 계산 중 다른 오류(코드·데이터 문제)는 멈춘다.
+      대체 기록은 태그가 붙으면 다시 기록할 수 없어서, 고칠 수 있는 오류는 기록 전에 멈춰야 한다 (A #108 리뷰, 12/1).
       공개 커밋 메모에는 D `run_weekly`의 정해진 사유에 없어 '그 밖의 이탈'로 찍힌다. 병합 뒤 D가 사유 문구를 더한다 (D #108 리뷰, 12/1).
   - 고정 입력 `reports/20261130_B_t7nw/` (`src/portfolio/t7nw_freeze.py`, 11/30 B 실행):
     - 파일: 2026 바구니 가격, 11/27 보유, 2026 결정·장부 비중, 2026 CD 91일물. SHA-256은 manifest.json에 있고 실행 때마다 확인한다.
@@ -1012,7 +1016,7 @@ B-05 완료 기준 확인 (`env_check.py`):
     - 파일: `reports/20261130_B_nwcap/forward/positions/2026-11-20.parquet`, `…/2026-11-27.parquet` (`src/portfolio/t7nw_report.py`가 만든다, SHA-256은 같은 폴더 manifest.json).
       결과 묶음 README의 'D: … 바꾸는 파일' 문구는 11/30 실행 때 것이다. README도 manifest SHA-256에 묶여 있어 그대로 둔다.
     - t7nw는 START 전 신호일 중 정식 기록이 없는 두 날을 이 파일로 채워 보유를 재생한다 (`t7nw.load_seed`). 그래서 12/4는 11/27 보유에서 이어진다.
-      정식 기록이 있으면 그것을 쓰고, 다르면 경고한다. 파일을 읽지 못하면 정식 기록만 재생하고 deviation으로 남긴다 (공식 기록은 미루지 않는다).
+      정식 기록이 있으면 그것을 쓰고, 다르면 경고한다. 파일을 읽지 못하면 멈춘다. 승인된 대체 규칙이 없고, 저장소 파일이라 다시 받아 다시 실행하면 된다 (A #108 리뷰, 12/1).
     - 11/30 실행 결과 (사용자, 11/27판 data): 11/20은 120종목 각 0.25%·주식 30%, 11/27은 113종목·주식 30%다.
       11/27에는 새로 산 종목이 없다. 사이 주 규칙대로 A의 11/27 crash_flag 6종목과 11/27 유니버스에서 빠진 1종목을 팔았다.
       실행 때 확인(1/2~11/20 목표 같음, 2026 E 차이 0)을 통과했고, `--check`도 두 파일의 SHA-256을 확인했다.
@@ -1021,8 +1025,9 @@ B-05 완료 기준 확인 (`env_check.py`):
     - 실데이터 스모크(11/27을 시작일로 둔 4·5단계, 쓰기 없음): 106종목, 주식 0.30, 9.3절 positions 검사를 통과했다. 상위 120 중 14종목은 crash_flag였다.
   - 테스트 `tests/portfolio/test_t7nw.py`:
     - 같은 입력이면 공식 4·5단계가 백테스트 규칙(`t7nw.build_positions_capped`, 목표 실험 2·3 함수)과 같은 positions를 낸다. 리밸런싱 주 E_RL·E_M8이 각각 묶는 주가 모두 있다.
-    - 사이 주 상한, forward 바구니 = `t7rl.build_positions`(E = 1), 바구니 가격 잇기, 2026 결정을 고정한 장부, E_RL 실패 시 E_M8, FRED 캐시·키 숨김, C53 종료도 본다.
-    - 사후 기록으로 보유 잇기(START 주 positions = 백테스트), 정식 기록과 다를 때 경고, 사후 기록 실패 시 deviation, 사후 기록 SHA·날짜 확인, run_to_signal_close 목표 = run_period 목표도 본다.
+    - 사이 주 상한, forward 바구니 = `t7rl.build_positions`(E = 1), 바구니 가격 잇기, 2026 결정을 고정한 장부, E_RL 입력 실패 시 E_M8, 계산 오류는 멈춤, FRED 캐시·키 숨김, C53 종료도 본다.
+    - FRED 빈 응답·짧은 응답에도 캐시가 그대로인지, 이미 비어 버린 캐시면 멈추는지 본다.
+    - 사후 기록으로 보유 잇기(START 주 positions = 백테스트), 정식 기록과 다를 때 경고, 사후 기록 실패 시 멈춤, 사후 기록 SHA·날짜 확인, run_to_signal_close 목표 = run_period 목표도 본다.
     - `tests/portfolio/test_t7nw_report.py`: 동일가중 코스피 식, 체결 신호일·끝날, 지표 잇기, positions 형식.
   - 다른 역할:
     - D: run_weekly 코드는 바꾸지 않는다. 12/4 실행 전 `--check`로 FRED·SB3 환경과 사후 기록 파일을 본다 (12/1 D PC에서 실데이터·FRED 키로 통과, 약 6분). 대체 규칙 메모의 사유 문구는 병합 뒤 D가 더한다.

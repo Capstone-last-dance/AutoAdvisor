@@ -17,6 +17,7 @@ r"""run_weekly 4·5단계 (2026-12-04 신호일부터): B forward 모델 nw_cap�
 - 격주: START를 0번으로 신호일(주마다 마지막 거래일)을 센다. 기록이 빠진 주도 센다. 짝수 번째가 리밸런싱 주다.
 - 실제 보유: 공식 기록(positions_from부터, 정식 태그)을 현금 100%에서 C 엔진(사전등록 비용, M9)에 차례로 넣은 t 종가 보유.
   START 전 신호일 중 정식 기록이 없는 11/20·11/27은 nw_cap 사후 기록으로 채운다 (정식 기록이 있으면 그것을 쓰고, 다르면 경고).
+  사후 기록을 읽지 못하면 멈춘다 (대체 규칙 없음. 저장소 파일이라 다시 받아 다시 실행한다).
   기록이 없는 주는 리밸런싱 없이 직전 보유를 유지한다 (weekly.m4_step과 같다).
 - 리밸런싱 주: 버퍼 규칙(보유 중 rank ≤ 180 유지, 120종목까지 rank ≤ 120을 순위대로 더함, 같은 비중) → crash_flag·M9 쿨다운
   차단 → 종목 10%·업종 30% 한도 → 모든 종목에 E = min(E_RL, E_M8)을 곱한다.
@@ -32,8 +33,10 @@ r"""run_weekly 4·5단계 (2026-12-04 신호일부터): B forward 모델 nw_cap�
     지난 forward 결정은 실행 때마다 다시 계산한다 (정책은 결정적이다. FRED 값이 늦게 들어오면 달라질 수 있어 로그에 남긴다).
   - 미국 값: FRED VIXCLS·BAA10Y·DEXKOUS·NASDAQCOM. 2025년까지는 고정 파일, 그 뒤는 실행 때 내려받는다 (data/raw/fred,
     FRED_API_KEY가 있으면 API, 없으면 fredgraph.csv. 실패하면 지난 내려받기 파일). CD 91일물은 2026-11까지 고정, 그 뒤는 내려받기.
-  - E_RL을 구하지 못하면 (FRED·정책·고정 파일 문제) E_RL = 1로 보고 E = E_M8로 기록하고 deviation으로 남긴다
-    (RECORD_WITHOUT_RL. M9가 없을 때의 PM 11/9 결정과 같은 방식, PM 승인 DEC-39).
+    값이 있는 행이 없는 응답과 캐시보다 짧은 응답으로는 캐시를 덮지 않는다 (A #108 리뷰).
+  - E_RL 입력(FRED·정책·고정 파일)을 읽지 못하면 (RlInputUnavailable) E_RL = 1로 보고 E = E_M8로 기록하고 deviation으로
+    남긴다 (RECORD_WITHOUT_RL. M9가 없을 때의 PM 11/9 결정과 같은 방식, PM 승인 DEC-39).
+    계산 중 다른 오류(코드·데이터 문제)는 대체하지 않고 멈춘다. 기록·태그 전에 멈춰야 고칠 수 있다 (A #108 리뷰).
 - 기록: positions 9.3절 열 (constructor = buffer, exposure = 위 E, regime_mc = M8 Step 5), CASH 행 포함, 합 1.
 
 고정 입력 reports/20261130_B_t7nw/ (src/portfolio/t7nw_freeze.py가 만든다, SHA-256은 manifest.json).
@@ -83,15 +86,29 @@ FRED_SERIES = (*t7rl.US_SERIES, CD91_SERIES)
 FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={}"
 FRED_API = "https://api.stlouisfed.org/fred/series/observations?series_id={}&api_key={}&file_type=json"
 US_WARN_DAYS, US_MAX_DAYS = 4, 10  # 결정일과 쓴 미국 날짜(VIX)의 간격: 넘으면 경고, 더 넘으면 E_RL을 쓰지 않는다
-RECORD_WITHOUT_RL = True  # E_RL을 구하지 못하면 E = E_M8로 기록하고 deviation으로 남긴다. False면 실패한다
+RECORD_WITHOUT_RL = True  # E_RL 입력(RlInputUnavailable)을 못 구하면 E = E_M8로 기록하고 deviation으로 남긴다 (PM DEC-39). False면 멈춘다
 PLAN_KEY = "b_nw"  # 4단계가 5단계에 넘기는 Plan
 SEED_RUN_ID = "20261130_B_nwcap"  # nw_cap 결과 묶음 (t7nw_report): C 인계 + 11/20·11/27 사후 기록
 SEED_DIR = io.ROOT / "reports" / SEED_RUN_ID
 SEED_DATES = ("2026-11-20", "2026-11-27")  # nw_cap 사후 기록으로 보는 forward 기록 (마감 후 기록, 사용자 11/30)
 
 
-class FredUnavailable(RuntimeError):
+class RlInputUnavailable(RuntimeError):
+    """E_RL 입력(FRED·정책·고정 파일)을 구하지 못했다. E = E_M8 대체 규칙(DEC-39)은 이 오류에만 쓴다."""
+
+
+class FredUnavailable(RlInputUnavailable):
     """FRED 값을 받지 못했거나 결정일에 비해 너무 오래됐다."""
+
+
+def _rl_input(what: str, load: Callable[[], Any]) -> Any:
+    """E_RL 입력 하나를 읽는다. 읽다가 난 오류만 RlInputUnavailable로 바꾼다 (계산 중 오류는 그대로 멈춘다, A #108 리뷰)."""
+    try:
+        return load()
+    except RlInputUnavailable:
+        raise
+    except Exception as exc:  # noqa: BLE001 — 입력 읽기 한 단계만 감싼다 (SB3 버전·zip·파일·SHA 오류 형식이 여러 가지다)
+        raise RlInputUnavailable(f"E_RL 입력({what})을 읽지 못했다 ({type(exc).__name__})") from exc
 
 
 # ---------------------------------------------------------------------------
@@ -257,21 +274,17 @@ def _same_targets(a: pd.DataFrame, b: pd.DataFrame, date: str) -> bool:
 
 def _with_seed(ctx, recorded: Mapping[str, pd.DataFrame], rec_dates: Sequence[str]) -> dict[str, pd.DataFrame]:
     """START 전 신호일 중 정식 기록이 없는 SEED_DATES(11/20·11/27, 마감 후 기록)는 nw_cap 사후 기록으로 채운다.
-    정식 기록이 있으면 그것을 쓰고, 사후 기록과 다르면 경고한다. 사후 기록을 읽지 못하면 정식 기록만 쓰고 deviation으로 남긴다."""
+    정식 기록이 있으면 그것을 쓰고, 사후 기록과 다르면 경고한다. 사후 기록을 읽지 못하면 멈춘다: 승인된 대체 규칙이 없고
+    (현금에서 시작한 기록은 태그 뒤 다시 기록할 수 없다), 저장소 파일이라 다시 받아 다시 실행하면 된다 (A #108 리뷰)."""
     out = dict(recorded)
     want = [d for d in rec_dates if d in SEED_DATES and pd.Timestamp(d) < START]
     if not want:
         return out
     try:
         seed = load_seed()
-    except Exception as exc:  # noqa: BLE001 — 공식 기록을 미루지 않는다 (상세는 로컬 로그)
-        note = (f"{ctx.date}: nw_cap 사후 기록({', '.join(want)})을 읽지 못해 정식 기록만 재생했다 "
-                f"({type(exc).__name__}). deviation log에 남긴다")
-        notes = ctx.memory.setdefault(weekly.DEVIATIONS_KEY, [])
-        if note not in notes:
-            notes.append(note)
-        ctx.log.warning("4단계 B nw_cap: %s\n%s", note, traceback.format_exc())
-        return out
+    except Exception as exc:  # 대체하지 않고 멈춘다 (도움말만 붙인다)
+        raise RuntimeError(f"nw_cap 사후 기록({SEED_RUN_ID}/{seed_file('YYYY-MM-DD')}, {', '.join(want)})을 읽지 못했다 "
+                           f"({type(exc).__name__}: {exc}). 저장소 파일을 다시 받아(git pull·checkout) 다시 실행한다") from exc
     used = []
     for d in want:
         if d in out:
@@ -388,9 +401,30 @@ def _fetch(url: str) -> bytes:
         return r.read()
 
 
+def _last_value_date(data: bytes) -> str | None:
+    """fredgraph.csv 형식(날짜, 값, 빈 값은 '.')에서 값이 있는 가장 늦은 날짜(YYYY-MM-DD). 값이 하나도 없으면 None."""
+    last = None
+    for line in data.decode("utf-8", "replace").splitlines()[1:]:
+        day, _, value = line.partition(",")
+        try:
+            ok = np.isfinite(float(value))
+        except ValueError:
+            continue
+        if ok and (last is None or day.strip() > last):
+            last = day.strip()
+    return last
+
+
+def _write_atomic(path: Path, data: bytes) -> None:
+    """임시 파일에 다 쓴 뒤 바꿔 넣는다 (쓰다가 멈춰도 캐시가 반쯤 지워지지 않게)."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+
+
 def fred_csv(series: str, fetch: Callable[[str], bytes] = _fetch) -> bytes:
     """FRED 한 계열을 fredgraph.csv 형식(날짜, 값, 빈 값은 '.')으로 받는다. FRED_API_KEY가 있으면 API.
-    실패하면 FredUnavailable (메시지에 주소·키를 넣지 않는다)."""
+    실패하거나 값이 있는 행이 없으면 (빈 응답, A #108 리뷰) FredUnavailable (메시지에 주소·키를 넣지 않는다)."""
     key = _env_key("FRED_API_KEY")
     try:
         if key:
@@ -403,27 +437,34 @@ def fred_csv(series: str, fetch: Callable[[str], bytes] = _fetch) -> bytes:
     head = data[:40].decode("utf-8", "replace").lower()
     if not (head.startswith("observation_date") or head.startswith("date")):
         raise FredUnavailable(f"FRED {series}: CSV가 아니다")
+    if _last_value_date(data) is None:  # observations: [] 같은 빈 응답으로 캐시를 덮지 않는다
+        raise FredUnavailable(f"FRED {series}: 값이 있는 행이 없다 (빈 응답)")
     return data
 
 
 def fred_inputs(cache: Path = FRED_DIR, download: bool = True, fetch: Callable[[str], bytes] = _fetch
                 ) -> tuple[dict[str, pd.Series], pd.Series, dict[str, Any]]:
-    """(미국 4계열, CD 91일물 월 → 연금리, 기록). 내려받아 cache에 쓰고, 실패하면 cache의 지난 파일을 쓴다."""
+    """(미국 4계열, CD 91일물 월 → 연금리, 기록). 내려받아 cache에 쓰고, 실패하면 cache의 지난 파일을 쓴다.
+    내려받은 값이 캐시보다 짧으면(값이 있는 마지막 날이 더 이르면) 캐시를 덮지 않는다. 캐시에도 값이 없으면 멈춘다."""
     cache.mkdir(parents=True, exist_ok=True)
     rec: dict[str, Any] = {}
     for k in FRED_SERIES:
         p = cache / f"{k}.csv"
+        old = _last_value_date(p.read_bytes()) if p.exists() else None
         how = "cache"
         if download:
             try:
-                p.write_bytes(fred_csv(k, fetch))
-                how = "download"
+                data = fred_csv(k, fetch)
+                if old is not None and _last_value_date(data) < old:
+                    how = "cache (내려받은 값이 캐시보다 짧다)"
+                else:
+                    _write_atomic(p, data)
+                    how = "download"
             except FredUnavailable:
-                if not p.exists():
-                    raise
                 how = "cache (내려받기 실패)"
-        elif not p.exists():
-            raise FredUnavailable(f"FRED {k} 파일이 없다 ({cache.name})")
+        if how != "download" and old is None:
+            raise FredUnavailable(f"FRED {k}: 쓸 값이 없다 (내려받기 {'실패' if download else '안 함'}, "
+                                  f"{cache.name} 캐시에 값 없음)")
         rec[k] = {"source": how, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
     us = {k: t7rl.read_fred_csv(cache / f"{k}.csv") for k in t7rl.US_SERIES}
     for k, s in us.items():
@@ -485,9 +526,10 @@ def rl_exposures(cfg: Mapping[str, Any], risk: RiskLayerParams, buffer0: BufferR
                  maps: tuple[Any, Any] | None, *, fred: Callable[[], tuple] = fred_inputs,
                  run_dir: Path = RUN_DIR, t7rl_dir: Path = t7rl.RUN_DIR) -> tuple[dict[str, float], dict[str, Any]]:
     """forward 리밸런싱 결정일 reb_dates(≤ t, 오름차순)의 E_RL과 기록.
-    basket_inputs = START ~ t 전 신호일 중 신호가 있는 날의 입력 (forward E = 1 바구니), maps = M9 체결 지도 (START ~ t)."""
-    frozen = load_frozen(run_dir)
-    px0, raw0, cd0 = t7rl.frozen_inputs(t7rl_dir)
+    basket_inputs = START ~ t 전 신호일 중 신호가 있는 날의 입력 (forward E = 1 바구니), maps = M9 체결 지도 (START ~ t).
+    FRED·정책·고정 파일을 읽지 못하면 RlInputUnavailable이다. 그 밖의 오류는 그대로 올린다 (대체하지 않는다)."""
+    frozen = _rl_input(f"고정 파일 {run_dir.name}", lambda: load_frozen(run_dir))
+    px0, raw0, cd0 = _rl_input(f"고정 파일 {Path(t7rl_dir).name}", lambda: t7rl.frozen_inputs(t7rl_dir))
     calendar = pd.DatetimeIndex(einputs.bm_close.index)
     dates = weekly.signal_dates_between(calendar, START, t)
     fwd_nav = pd.Series(dtype="float64")
@@ -496,7 +538,7 @@ def rl_exposures(cfg: Mapping[str, Any], risk: RiskLayerParams, buffer0: BufferR
         engine = weekly.build_engine(einputs, cfg, cooldowns=cooldowns, event_liquidations=events, record_ledger=True)
         fwd_nav, _ = basket_run(dates, basket_inputs, t, engine, t7rl.t7_buffer(buffer0), risk)
     px = assemble_px(px0, frozen, einputs.closes, fwd_nav, calendar, t)
-    us_new, cd_new, fred_rec = fred()
+    us_new, cd_new, fred_rec = _rl_input("FRED", fred)
     raw = {k: pd.concat([raw0[k], us_new[k][us_new[k].index > t7rl.FROZEN_END]]).sort_index() for k in t7rl.US_SERIES}
     lags = {d: us_lag_days(raw, pd.Timestamp(d)) for d in reb_dates}
     stale = {d: n for d, n in lags.items() if n > US_MAX_DAYS}
@@ -507,7 +549,7 @@ def rl_exposures(cfg: Mapping[str, Any], risk: RiskLayerParams, buffer0: BufferR
                     cd_new[cd_new.index > CD91_FROZEN_LAST]]).sort_index()
     if cd.index.has_duplicates:
         raise ValueError("CD 91일물 월이 겹친다")
-    policy = t7rl.load_policy(t7rl.FINAL_FOLD, t7rl_dir)
+    policy = _rl_input("T7-80-RL 정책", lambda: t7rl.load_policy(t7rl.FINAL_FOLD, t7rl_dir))
     rate, tax = t7rl.cost_rates(cfg)
     path = rl_path(px, us, cd, frozen.decisions, reb_dates, policy, rate, tax)
     fwd = path.iloc[len(frozen.decisions):]
@@ -641,14 +683,17 @@ def _replayed(ctx, cfg: Mapping[str, Any], einputs: Any, recorded: Mapping[str, 
 
 
 def _rl_or_fallback(ctx, cfg, risk, buffer0, t, reb, basket, einputs, maps) -> dict[str, float]:
-    """E_RL. 구하지 못하면 RECORD_WITHOUT_RL에 따라 E_RL = 1(E = E_M8)로 보고 deviation으로 남긴다."""
+    """E_RL. 입력(FRED·정책·고정 파일)을 구하지 못하면(RlInputUnavailable) RECORD_WITHOUT_RL에 따라 E_RL = 1(E = E_M8)로
+    보고 deviation으로 남긴다 (DEC-39). 다른 오류는 대체하지 않고 멈춘다: 코드·데이터 문제를 E_M8 기록으로 덮으면
+    태그 뒤에는 다시 기록할 수 없다 (A #108 리뷰)."""
     try:
         out, rec = rl_exposures(cfg, risk, buffer0, t, reb, basket, einputs, maps)
-    except Exception as exc:  # noqa: BLE001 — 공식 기록을 미루지 않는다 (상세는 로컬 로그)
+    except RlInputUnavailable as exc:  # 공식 기록을 미루지 않는다 (상세는 로컬 로그)
         if not RECORD_WITHOUT_RL:
             raise
-        note = (f"{t}: nw_cap E_RL 없이 계산했다 (E = E_M8, {type(exc).__name__}). "
-                "RL 입력(FRED·정책·고정 파일) 문제. 사용자 11/30 결정의 대체 규칙, deviation log에 남긴다")
+        cause = f"←{type(exc.__cause__).__name__}" if exc.__cause__ is not None else ""
+        note = (f"{t}: nw_cap E_RL 없이 계산했다 (E = E_M8, {type(exc).__name__}{cause}). "
+                "RL 입력(FRED·정책·고정 파일) 문제. DEC-39 대체 규칙, deviation log에 남긴다")
         notes = ctx.memory.setdefault(weekly.DEVIATIONS_KEY, [])
         if note not in notes:
             notes.append(note)

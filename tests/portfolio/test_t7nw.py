@@ -188,9 +188,55 @@ def test_rl_failure_records_m8_and_deviation(wired, monkeypatch):
     assert ctx.written[("positions", s.dates[0])]["exposure"].iloc[0] == pytest.approx(s.e_m8[0], abs=1e-12)
     notes = ctx.memory[weekly.DEVIATIONS_KEY]
     assert any("E_RL 없이" in n and "FredUnavailable" in n for n in notes)
+
+    def no_sb3():
+        raise ImportError("No module named 'stable_baselines3'")
+
+    monkeypatch.setattr(t7nw, "rl_exposures", lambda *a, **k: t7nw._rl_input("T7-80-RL 정책", no_sb3))
+    ctx = _run(s, s.dates[0], {}, monkeypatch)  # 정책을 읽지 못한 것도 입력 문제라 E_M8로 대체한다
+    assert ctx.written[("positions", s.dates[0])]["exposure"].iloc[0] == pytest.approx(s.e_m8[0], abs=1e-12)
+    assert any("RlInputUnavailable←ImportError" in n for n in ctx.memory[weekly.DEVIATIONS_KEY])
+    monkeypatch.setattr(t7nw, "rl_exposures", broken)
     monkeypatch.setattr(t7nw, "RECORD_WITHOUT_RL", False)
     with pytest.raises(t7nw.FredUnavailable):
         _run(s, s.dates[0], {}, monkeypatch)
+
+
+def test_rl_code_errors_stop_instead_of_m8(wired, monkeypatch):
+    """E_RL 계산 중 입력 문제가 아닌 오류(코드·데이터)는 E_M8로 대체하지 않고 멈춘다. 대체 기록은 태그 뒤
+    다시 기록할 수 없어서, 고칠 수 있는 오류는 기록 전에 멈춰야 한다 (A #108 리뷰)."""
+    s = wired
+
+    def bug(*a, **k):
+        raise KeyError("계산 버그")
+
+    monkeypatch.setattr(t7nw, "rl_exposures", bug)
+    monkeypatch.setattr(weekly, "RECORDED_POSITIONS_ENTRY", lambda t: {})
+    assert t7nw.RECORD_WITHOUT_RL
+    ctx = RunCtx(date=s.dates[0], tables=s.tables, log=logging.getLogger("test_t7nw"))
+    with pytest.raises(KeyError, match="계산 버그"):
+        weekly.m4_step(ctx)
+    assert t7nw.PLAN_KEY not in ctx.memory and weekly.DEVIATIONS_KEY not in ctx.memory
+
+
+def test_rl_input_wraps_only_reading_errors():
+    """입력 읽기 한 단계에서 난 오류만 RlInputUnavailable로 바꾼다. FRED 오류는 그대로 (키를 숨긴 문장 유지)."""
+    assert t7nw._rl_input("고정 파일", lambda: 3) == 3
+
+    def no_policy():
+        raise FileNotFoundError("best.zip")
+
+    with pytest.raises(t7nw.RlInputUnavailable, match="정책") as e:
+        t7nw._rl_input("T7-80-RL 정책", no_policy)
+    assert isinstance(e.value.__cause__, FileNotFoundError)
+    fred = t7nw.FredUnavailable("FRED VIXCLS 내려받기 실패 (URLError)")
+
+    def down():
+        raise fred
+
+    with pytest.raises(t7nw.FredUnavailable) as e2:
+        t7nw._rl_input("FRED", down)
+    assert e2.value is fred and isinstance(fred, t7nw.RlInputUnavailable)
 
 
 def test_stub_inputs_write_stub_positions(wired, monkeypatch):
@@ -256,18 +302,21 @@ def test_seed_records_continue_the_holdings(wired, monkeypatch, caplog):
     assert ctx.memory[t7nw.PLAN_KEY].held != plan.held
 
 
-def test_seed_failure_falls_back_with_deviation(wired, monkeypatch):
-    """사후 기록을 읽지 못하면 정식 기록만 재생하고 (여기서는 없음 → 현금) deviation으로 남긴다. 공식 기록은 미루지 않는다."""
+def test_seed_failure_stops(wired, monkeypatch):
+    """사후 기록을 읽지 못하면 현금에서 시작한 기록으로 대체하지 않고 멈춘다 (승인된 대체 규칙이 없다, A #108 리뷰).
+    저장소 파일이라 다시 받아 다시 실행하면 된다."""
     s = wired
 
     def broken(*a, **k):
         raise FileNotFoundError("사후 기록 없음")
 
     start = _seeded(s, monkeypatch, broken)
-    ctx = _run(s, start, {}, monkeypatch)
-    assert ctx.memory[t7nw.PLAN_KEY].held == {}
-    assert ("positions", start) in ctx.written
-    assert any("사후 기록" in n and "FileNotFoundError" in n for n in ctx.memory[weekly.DEVIATIONS_KEY])
+    monkeypatch.setattr(weekly, "RECORDED_POSITIONS_ENTRY", lambda t: {})
+    ctx = RunCtx(date=start, tables=s.tables, log=logging.getLogger("test_t7nw"))
+    with pytest.raises(RuntimeError, match="사후 기록") as e:
+        weekly.m4_step(ctx)
+    assert isinstance(e.value.__cause__, FileNotFoundError)
+    assert t7nw.PLAN_KEY not in ctx.memory and weekly.DEVIATIONS_KEY not in ctx.memory
 
 
 def test_load_seed_checks_sha_and_dates(setup, tmp_path, monkeypatch):
@@ -426,6 +475,58 @@ def test_fred_inputs_cache_and_key_never_in_messages(tmp_path, monkeypatch):
     assert "SECRET123" not in str(e.value) and e.value.__cause__ is None
     api = t7nw.fred_csv("VIXCLS", fetch=lambda url: b'{"observations": [{"date": "2026-12-01", "value": "17.2"}]}')
     assert api == b"observation_date,VIXCLS\n2026-12-01,17.2\n"
+
+
+def _fred_rows(rows_daily, rows_cd):
+    """계열 → fredgraph.csv 바이트 (미국 4계열은 일별 행, CD 91일물은 월 행)."""
+    def one(k, rows):
+        return (f"observation_date,{k}\n" + "".join(f"{d},{v}\n" for d, v in rows)).encode()
+    return {k: one(k, rows_cd if k == t7nw.CD91_SERIES else rows_daily) for k in t7nw.FRED_SERIES}
+
+
+def test_fred_empty_or_short_response_keeps_cache(tmp_path, monkeypatch):
+    """값이 있는 행이 없는 응답(observations: [], 머리글만, 모두 '.')은 실패로 보고 캐시를 그대로 쓴다.
+    캐시보다 짧은 응답(값이 있는 마지막 날이 더 이름)으로도 덮지 않는다. 캐시에도 값이 없으면 멈춘다 (A #108 리뷰)."""
+    monkeypatch.setenv("FRED_API_KEY", "")
+    monkeypatch.setattr(t7nw.io, "ROOT", tmp_path)  # 저장소 .env를 읽지 않게
+    cache = tmp_path / "fred"
+    full = _fred_rows([("2026-11-27", "1.5"), ("2026-11-30", "1.6")], [("2026-09-01", "2.7"), ("2026-10-01", "2.8")])
+    t7nw.fred_inputs(cache, fetch=lambda url: full[url.split("id=")[1]])
+    before = {k: (cache / f"{k}.csv").read_bytes() for k in t7nw.FRED_SERIES}
+
+    def now():
+        return {k: (cache / f"{k}.csv").read_bytes() for k in t7nw.FRED_SERIES}
+
+    for empty in (_fred_rows([], []), _fred_rows([("2026-12-01", ".")], [("2026-11-01", ".")])):
+        with pytest.raises(t7nw.FredUnavailable, match="빈 응답"):
+            t7nw.fred_csv("VIXCLS", fetch=lambda url: empty["VIXCLS"])
+        us, _, rec = t7nw.fred_inputs(cache, fetch=lambda url: empty[url.split("id=")[1]])
+        assert all(r["source"] == "cache (내려받기 실패)" for r in rec.values())
+        assert now() == before and us["VIXCLS"].index[-1] == pd.Timestamp("2026-11-30")
+    monkeypatch.setenv("FRED_API_KEY", "SECRET123")
+    with pytest.raises(t7nw.FredUnavailable, match="빈 응답") as e:
+        t7nw.fred_csv("VIXCLS", fetch=lambda url: b'{"observations": []}')
+    assert "SECRET123" not in str(e.value)
+    monkeypatch.setenv("FRED_API_KEY", "")
+    short = _fred_rows([("2026-11-27", "1.5")], [("2026-09-01", "2.7")])
+    _, _, rec = t7nw.fred_inputs(cache, fetch=lambda url: short[url.split("id=")[1]])
+    assert all(r["source"] == "cache (내려받은 값이 캐시보다 짧다)" for r in rec.values()) and now() == before
+    longer = _fred_rows([("2026-11-27", "1.5"), ("2026-11-30", "1.6"), ("2026-12-01", "1.7")],
+                        [("2026-10-01", "2.8"), ("2026-11-01", "2.9")])
+    us, cd, rec = t7nw.fred_inputs(cache, fetch=lambda url: longer[url.split("id=")[1]])
+    assert all(r["source"] == "download" for r in rec.values()) and now() == longer
+    assert us["VIXCLS"].index[-1] == pd.Timestamp("2026-12-01") and cd.iloc[-1] == pytest.approx(0.029)
+    assert not list(cache.glob("*.tmp"))
+
+    def down(url):
+        raise OSError("연결 실패")
+
+    broken = tmp_path / "fred_empty_cache"  # 예전 빈 응답으로 이미 비어 버린 캐시
+    broken.mkdir()
+    for k, b in _fred_rows([], []).items():
+        (broken / f"{k}.csv").write_bytes(b)
+    with pytest.raises(t7nw.FredUnavailable, match="쓸 값이 없다"):
+        t7nw.fred_inputs(broken, fetch=down)
 
 
 def test_us_lag_days():
