@@ -1,6 +1,7 @@
 """C-11 후보별 C 엔진 재생 및 실행 기록.
 
-공식 2026 실행은 DEC-38 개봉 가드를 입력 파일보다 먼저 검사한다.
+공식 2026 실행은 DEC-38 개봉 가드를 입력 파일보다 먼저 검사하고,
+DEC-39의 평가 종료일·발표 모델·비교 기준을 적용한다.
 2025 리허설은 같은 입력 경로로 과거 B positions를 재생하며
 ``--kospi``가 없으면 KOSPI200을 대조 지수로 표시한다.
 """
@@ -23,7 +24,7 @@ from src.portfolio.engine_adapter import build_engine, engine_inputs
 from src.portfolio.t7rl import cd91_from_fred_csv, read_cd91, E_C53
 
 MARKET_TABLES = ("prices", "status", "index", "delisted", "delisted_reused")
-OFFICIAL_CANDIDATES = frozenset({"y_base", "y_p32", "y_n120", "y_c53", "y_e1", "y_pre"})
+OFFICIAL_CANDIDATES = frozenset({"y_base", "y_p32", "y_n120", "y_c53", "y_e1", "y_pre", "nw_cap"})
 
 
 def _named_paths(values: list[str], label: str) -> dict[str, Path]:
@@ -72,6 +73,13 @@ def _compare_nav(daily: pd.DataFrame, reference: pd.DataFrame, column: str,
     return difference
 
 
+def _check_2026_period(signal_dates: list[str], end_date: str) -> None:
+    """DEC-39의 첫·마지막 체결 신호일과 평가 종료일을 고정한다."""
+    if (not signal_dates or signal_dates[0] != "2026-01-02"
+            or signal_dates[-1] != "2026-11-20" or end_date != "2026-11-27"):
+        raise ValueError("DEC-39 구간은 2026-01-02~11/20 신호, 평가 종료 11/27입니다")
+
+
 def run(args: argparse.Namespace) -> Path:
     run_at = datetime.now(KST)  # 개봉 가드와 결과 기록에 같은 시각을 쓴다.
     config_path = Path(args.config)
@@ -95,8 +103,8 @@ def run(args: argparse.Namespace) -> Path:
     if len(positions_paths) < 2:
         raise ValueError("비교할 후보 비중이 2개 이상 필요합니다")
     if args.mode == "2026" and (args.kospi is None or args.b_nav_cd91 is None
-                                 or args.b_nav_cash0 is None):
-        raise ValueError("2026 공식 실행에는 코스피 종합과 B CD·현금 0% NAV가 필요합니다")
+                                 or args.b_nav_cash0 is None or args.nwcap_nav is None):
+        raise ValueError("2026 공식 실행에는 코스피 종합과 B 후보·nw_cap 일별 NAV가 필요합니다")
     market_dir = Path(args.market_dir)
     market = {name: market_dir / f"{name}.parquet" for name in MARKET_TABLES}
     paths = {**market, "alerts": Path(args.alerts), "cd91": Path(args.cd91),
@@ -107,6 +115,8 @@ def run(args: argparse.Namespace) -> Path:
         paths["b_nav_cd91"] = Path(args.b_nav_cd91)
     if args.b_nav_cash0:
         paths["b_nav_cash0"] = Path(args.b_nav_cash0)
+    if args.nwcap_nav:
+        paths["nwcap_nav"] = Path(args.nwcap_nav)
     missing = [str(path) for path in paths.values() if not path.is_file()]
     if missing:
         raise FileNotFoundError(f"평가 입력 파일이 없습니다: {missing}")
@@ -121,9 +131,8 @@ def run(args: argparse.Namespace) -> Path:
     first_dates = next(iter(dates_by_name.values()))
     if any(dates != first_dates for dates in dates_by_name.values()):
         raise ValueError("후보별 신호일 집합이 다릅니다")
-    if args.mode == "2026" and (first_dates[0][:4] != "2026" or first_dates[-1] != "2026-11-27"
-                                 or args.end_date != "2026-11-30"):
-        raise ValueError("DEC-38 구간은 2026년 첫 신호일~11/27, 평가 종료 11/30입니다")
+    if args.mode == "2026":
+        _check_2026_period(first_dates, args.end_date)
     alerts = pd.read_parquet(paths["alerts"])
     book = AlertBook(alerts, inputs.bm_close.index,
                      int(config["events"]["cooldown_trading_days"]),
@@ -133,6 +142,7 @@ def run(args: argparse.Namespace) -> Path:
     kospi = _read_close(kospi_path)
     b_cd = pd.read_csv(paths["b_nav_cd91"]) if args.b_nav_cd91 else None
     b_raw = pd.read_csv(paths["b_nav_cash0"]) if args.b_nav_cash0 else None
+    nwcap_reference = pd.read_csv(paths["nwcap_nav"]) if args.nwcap_nav else None
     reports: dict[str, dict] = {}
     daily: dict[str, pd.DataFrame] = {}
     first_fill = None
@@ -146,10 +156,17 @@ def run(args: argparse.Namespace) -> Path:
             first_fill = result["first_fill"]
         elif result["first_fill"] != first_fill:
             raise ValueError("후보별 첫 체결일이 다릅니다")
-        if b_cd is not None and name not in no_b_nav:
+        if name == "nw_cap" and nwcap_reference is not None:
+            result["b_cd91_nav_max_abs_diff"] = _compare_nav(
+                nav.rename(columns={"nav_cd91": "nw_cap"}), nwcap_reference,
+                "nw_cap", name, paths["nwcap_nav"])
+            result["b_cash0_nav_max_abs_diff"] = _compare_nav(
+                nav.rename(columns={"nav_cash0": "nw_cap_cash0"}), nwcap_reference,
+                "nw_cap_cash0", name, paths["nwcap_nav"])
+        elif b_cd is not None and name not in no_b_nav:
             result["b_cd91_nav_max_abs_diff"] = _compare_nav(nav.rename(columns={"nav_cd91": name}),
                                                                b_cd, name, name, paths["b_nav_cd91"])
-        if b_raw is not None and name not in no_b_nav:
+        if name != "nw_cap" and b_raw is not None and name not in no_b_nav:
             result["b_cash0_nav_max_abs_diff"] = _compare_nav(nav.rename(columns={"nav_cash0": name}),
                                                                 b_raw, name, name, paths["b_nav_cash0"])
         reports[name] = result
@@ -201,6 +218,7 @@ def main() -> None:
     parser.add_argument("--no-b-nav", action="append", default=[], help="B 일별 NAV가 없는 비교판 이름, 후보별 반복")
     parser.add_argument("--b-nav-cd91", help="B 후보별 CD 보정 NAV 열이 있는 CSV")
     parser.add_argument("--b-nav-cash0", help="B 후보별 현금 0%% 일별 NAV 열이 있는 CSV")
+    parser.add_argument("--nwcap-nav", help="B nw_cap·nw_cap_cash0 일별 NAV 열이 있는 CSV")
     parser.add_argument("--end-date", required=True)
     parser.add_argument("--out-dir", required=True)
     parser.add_argument("--config", default="configs/prereg.yaml")

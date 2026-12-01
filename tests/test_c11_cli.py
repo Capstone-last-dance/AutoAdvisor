@@ -39,3 +39,19 @@ def test_mismatched_b_daily_nav_is_rejected():
     with pytest.raises(ValueError, match="일별 NAV 최대 차이"):
         c11_cli._compare_nav(daily.rename(columns={"nav_cd91": "candidate"}), reference,
                              "candidate", "candidate", Path("b.csv"))
+
+
+def test_dec39_period_keeps_last_executed_signal_and_end_date():
+    c11_cli._check_2026_period(["2026-01-02", "2026-11-20"], "2026-11-27")
+    with pytest.raises(ValueError, match="DEC-39"):
+        c11_cli._check_2026_period(["2026-01-02", "2026-11-27"], "2026-11-30")
+
+
+def test_nwcap_reference_checks_cd_and_cash0_columns_separately():
+    daily = pd.DataFrame({"date": ["2026-01-05", "2026-01-06"],
+                          "nw_cap": [0.999, 1.001], "nw_cap_cash0": [0.999, 1.0]})
+    reference = daily.copy()
+    assert c11_cli._compare_nav(daily, reference, "nw_cap", "nw_cap", Path("b.csv")) == 0
+    reference.loc[1, "nw_cap_cash0"] = 1.01
+    with pytest.raises(ValueError, match="일별 NAV 최대 차이"):
+        c11_cli._compare_nav(daily, reference, "nw_cap_cash0", "nw_cap", Path("b.csv"))
