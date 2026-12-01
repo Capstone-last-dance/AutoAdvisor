@@ -183,6 +183,12 @@ def run(args: argparse.Namespace) -> Path:
         executed = set(first_dates[:-1] if reports["y_base"]["last_signal_unexecuted_at_end"] else first_dates)
         cash = base[(base["ticker"] == "CASH") & base["date"].isin(executed)]
         equity["k_wbase"] = 1.0 - float(cash["target_weight"].mean())
+    if "nw_cap" in positions:
+        nwcap = positions["nw_cap"].copy()
+        nwcap["date"] = pd.to_datetime(nwcap["date"]).dt.strftime("%Y-%m-%d")
+        executed = set(first_dates[:-1] if reports["nw_cap"]["last_signal_unexecuted_at_end"] else first_dates)
+        cash = nwcap[(nwcap["ticker"] == "CASH") & nwcap["date"].isin(executed)]
+        equity["k_wnwcap"] = 1.0 - float(cash["target_weight"].mean())
     benchmark_results = {}
     for name, weight in equity.items():
         nav, filled = benchmark_mix(close, monthly, weight)
