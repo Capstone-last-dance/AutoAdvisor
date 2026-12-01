@@ -248,7 +248,7 @@ def basket_run(dates: Sequence[str], available: Mapping[str, weekly.ForwardInput
 # ---------------------------------------------------------------------------
 
 def seed_file(date: str) -> str:
-    """사후 기록 파일 (SEED_DIR 기준 경로). D가 forward 기록·대시보드를 바꿀 때 positions/{date}.parquet로 그대로 쓴다."""
+    """사후 기록 파일 (SEED_DIR 기준 경로). t7nw 보유 재생에만 쓴다. forward 기록(ft-late-*)은 바꾸지 않는다 (PM DEC-39)."""
     return f"forward/positions/{date}.parquet"
 
 

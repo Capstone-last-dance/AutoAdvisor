@@ -1,10 +1,14 @@
 """nw_cap 결과 묶음 (src/portfolio/t7nw_report.py)의 계산 함수: 동일가중 코스피, 체결 신호일·끝날, 지표, positions 형식."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
 
+from src.common import io
+from src.portfolio import t7nw, t7rl
 from src.portfolio import t7nw_report as rep
 
 
@@ -71,3 +75,23 @@ def test_positions_format_rejects_bad_rows():
         rep.positions_format(bad, ["2026-11-20"])
     with pytest.raises(ValueError, match="신호일이 다르다"):
         rep.positions_format(ok, ["2026-11-27"])
+
+
+def test_readme_seed_section_keeps_forward_records():
+    """README 사후 기록 절은 DEC-39 문구다: forward 기록(ft-late-*)은 그대로, t7nw 보유 재생용 (#108 PM·C 리뷰)."""
+    stat = {"cum": 0.1, "cagr": 0.05, "mdd": 0.1, "sharpe": 0.5}
+    metrics = {"series": {s: {"2016_2025": stat, "2026": stat, "chained": stat} for s in ("nw_cap", "ew_kospi", "kospi")},
+               "periods": {"2016_2025": ["2016-01-11", "2025-12-30"], "2026": ["2026-01-05", "2026-11-27"]},
+               "forward_seed": {"2026-11-20": {"stocks": 120, "stock_weight": 0.3, "exposure": 0.3, "rebalance": True}}}
+    text = rep.readme(metrics, Path("A_kospi_plain_20261130/index_kospi_plain_20261130.parquet"), "2026-11-30")
+    assert "바꾸지 않습니다" in text and "(2026-11-30 생성)" in text and "120종목" in text
+    assert "바꾸는 파일" not in text and "자리에 그대로 쓰면" not in text
+
+
+def test_b_bundles_keep_manifest_bytes():
+    """B 결과 묶음은 바이트 그대로 저장한다 (.gitattributes * -text, t7rl 묶음과 같은 파일).
+    Windows가 CRLF로 쓴 파일을 Git이 LF로 바꾸면 LF로 받은 PC에서 manifest SHA-256과 달라진다 (#108 C 리뷰)."""
+    assert rep.GITATTRIBUTES == (io.ROOT / "reports" / "20261120_B_t7rl" / ".gitattributes").read_bytes()
+    for d in (t7nw.SEED_DIR, t7nw.RUN_DIR):
+        assert (d / ".gitattributes").read_bytes() == rep.GITATTRIBUTES
+        t7rl.verify_files(sorted(t7rl.manifest(d)["files"]), d)

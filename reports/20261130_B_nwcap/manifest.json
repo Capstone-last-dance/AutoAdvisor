@@ -3,8 +3,9 @@
  "made_by": "src/portfolio/t7nw_report.py",
  "made": "2026-11-30",
  "git_head": "05237ae4df529e6ac0da296049e62837c4f3ea19",
- "purpose": "nw_cap 공식 성과 입력(C, 2016~2025 + 2026 1/5~11/27)과 forward 11/20·11/27 사후 기록(D 기록 교체, t7nw 보유 재생). 사용자 11/30 결정",
+ "purpose": "nw_cap 공식 성과 입력(C, 2016~2025 + 2026 1/5~11/27)과 11/20·11/27 nw_cap 사후 기록(t7nw 보유 재생용, forward 기록은 그대로). 사용자 11/30 결정, PM DEC-39",
  "files": {
+  ".gitattributes": "54e6669fbaba3e11e6fa9b3176eac4fa273fd8e25e4ce28d6598c47bc1a8907a",
   "cd91_monthly.csv": "954f373f97d36f9fed65c3ba354d5039d8f84dfa3202d04dc52c82d813d0494f",
   "e_path.csv": "6c817a478cd4f047cd7029d0c0d0713de7bc3e4161612491417f283d119a5bb5",
   "ew_kospi_members.parquet": "a5d43b111623e9939b0c58ba9e0cbb7d942df5c3c113fbe5d2e9f749a29ba853",
@@ -16,7 +17,7 @@
   "nav_daily_2026.csv": "c97971f024cb6116319e06a01b6224ab3e935b2371081d3d32c91153ef532988",
   "positions/nw_cap_2016_2025.parquet": "d6129b77d5ad9eff56587bafe5ff571cb049a87a6c15c354c31fdb2254bfd049",
   "positions/nw_cap_2026.parquet": "9b1fb1622bdd69792d7997c45f182d2597a9df78c7289316db48606cb56ac3d8",
-  "README.md": "9e41fdeaabb59493753112a6664c39edd4f9b55bfba46a373afa4c05c5895639"
+  "README.md": "2684bda852f2b5f151dd6eae671d6b770f387a141334b2ca71ddc8a2b29f0749"
  },
  "sources": {
   "signals 2016~2025": {
@@ -184,5 +185,15 @@
   "ew_kospi_vs_goal_screen_max_rel_diff": 0.0,
   "kospi_vs_goal_screen_max_rel_diff": 0.0
  },
- "seconds": 44.6
+ "seconds": 44.6,
+ "edited": [
+  {
+   "date": "2026-12-01",
+   "files": [
+    "README.md",
+    ".gitattributes"
+   ],
+   "note": "#108 PM·C 리뷰: README 사후 기록 절과 purpose를 DEC-39 문구로 고침 (forward 기록은 그대로, t7nw 보유 재생용). .gitattributes(* -text)를 더해 파일을 바이트 그대로 저장한다 (manifest 지문 = Git blob). 다른 파일 바이트·지문은 11/30 그대로"
+  }
+ ]
 }

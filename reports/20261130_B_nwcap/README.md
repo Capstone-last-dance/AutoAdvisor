@@ -23,12 +23,12 @@ B가 `src/portfolio/t7nw_report.py`로 만든 파일입니다. 공식 성과 평
   다음 체결일 종가까지 듭니다. 주중 비중은 가격대로 흐르고 비용은 없습니다. 실제로 산 종목은 `ew_kospi_members.parquet`에 있습니다.
 - `cd91_monthly.csv`: B가 쓴 CD 91일물(월, %)입니다. `e_path.csv`: 신호일별 E_RL·E_M8·E입니다.
 
-## D: forward 11/20·11/27 사후 기록
-두 forward 기록(마감 후 기록)을 nw_cap 값으로 바꾸는 파일입니다. 2026 nw_cap 백테스트를 11/27 종가까지 이은 목표입니다.
+## forward 11/20·11/27 사후 기록 (t7nw 보유 재생용)
+forward 기록(`ft-late-*` 태그·positions)은 바꾸지 않습니다 (PM DEC-39). 이 두 파일은 t7nw가 보유 재생에 읽는 nw_cap 사후 기록(2026-11-30 생성)입니다.
+2026 nw_cap 백테스트를 11/27 종가까지 이은 목표입니다.
 - `forward/positions/2026-11-20.parquet`: 120종목, 주식 30.0%, exposure 0.3000 (리밸런싱 주)
 - `forward/positions/2026-11-27.parquet`: 113종목, 주식 30.0%, exposure 0.3000 (사이 주)
 
-`positions/2026-11-20.parquet`, `positions/2026-11-27.parquet` 자리에 그대로 쓰면 됩니다 (9.3절 형식).
-B의 `t7nw`는 12/4 실행부터 이 두 파일을 실제 보유 재생에 넣어 11/27 보유에서 이어 갑니다.
+B의 `t7nw`는 12/4 실행부터 정식 기록이 없는 이 두 날을 이 파일로 채워 11/27 보유에서 이어 갑니다. 대시보드는 12/4 정식 기록부터 nw_cap입니다.
 
-파일 지문은 `manifest.json`의 `files`에 있습니다.
+파일 지문은 `manifest.json`의 `files`에 있습니다. 파일은 바이트 그대로 저장합니다 (`.gitattributes` `* -text`). 어느 PC에서 받아도 지문이 같습니다.

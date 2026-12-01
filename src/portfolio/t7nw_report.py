@@ -7,9 +7,9 @@ r"""nw_cap 결과 묶음 (B, 한 번): C 공식 성과 입력과 forward 11/20·
 - 공식 성과 평가는 2026-11-27 종가까지다 (2016~2025 walk-forward + 2026 1/5~11/27). 11/30 이후 forward 기록은
   대시보드에 보유 종목을 넘기는 용도이고 성과 평가에 넣지 않는다.
 - 비교 기준은 코스피 종합 가격지수와 동일가중 코스피(코스피 종합 구성 종목 = 코스피 보통주 동일가중)다. S&P 500은 쓰지 않는다.
-- "두번의 forward test는 사후 기록으로 nw_cap을 사용한 값으로 교체하자" → 11/20·11/27 forward 기록을 nw_cap 사후 값으로 바꾼다.
-  값은 2026 nw_cap 백테스트를 11/27 종가까지 이은 목표다 (11/20 리밸런싱 주, 11/27 사이 주).
-  t7nw는 12/4부터 이 두 기록을 재생해 보유를 잇는다 (t7nw.load_seed).
+- 11/20·11/27 nw_cap 사후 기록: forward 기록(ft-late-* 태그·positions)은 바꾸지 않는다 (12/1 D 제안·PM DEC-39.
+  11/30 사용자 '교체' 안을 바꿈). 값은 2026 nw_cap 백테스트를 11/27 종가까지 이은 목표다 (11/20 리밸런싱 주, 11/27 사이 주).
+  t7nw는 12/4부터 정식 기록이 없는 이 두 날을 사후 기록으로 채워 보유를 잇는다 (t7nw.load_seed).
 - 공식 지표는 C가 M5 함수로 낸다 (R-05). 여기 metrics.json은 B 대조용이다.
 
 계산 (목표 실험 3 nw_cap|c1과 같다: 사전등록 비용 1배, 현금 CD 91일물)
@@ -43,8 +43,10 @@ r"""nw_cap 결과 묶음 (B, 한 번): C 공식 성과 입력과 forward 11/20·
 - e_path.csv: 신호일별 E_RL·E_M8·E (리밸런싱 주에 정한 값을 사이 주에 편 값. 사이 주 상한은 positions exposure 열)
 - ew_kospi_members.parquet: 구간·신호일·체결일·종목 (동일가중 코스피가 실제로 산 종목)
 - cd91_monthly.csv: 쓴 CD 91일물 (월, %)
-- forward/positions/2026-11-20.parquet, forward/positions/2026-11-27.parquet: forward 사후 기록 (D가 positions/{날짜}.parquet로 쓴다)
+- forward/positions/2026-11-20.parquet, forward/positions/2026-11-27.parquet: nw_cap 사후 기록 (t7nw 보유 재생용, forward 기록은 그대로)
 - metrics.json (B 대조 지표), manifest.json (파일·입력 SHA-256, 확인 값), git_commit.txt, README.md
+- .gitattributes (`* -text`): 파일을 바이트 그대로 저장해 어느 PC에서 받아도 manifest SHA-256과 같게 한다
+  (Windows는 CSV·JSON을 CRLF로 쓰는데 Git이 LF로 바꿔 저장하면 LF로 받은 PC에서 지문이 다르다. C #108 리뷰, 12/1)
 """
 from __future__ import annotations
 
@@ -79,6 +81,10 @@ from src.portfolio.vol_target_report import _git_commit
 RUN_ID = t7nw.SEED_RUN_ID
 OUT = t7nw.SEED_DIR
 MADE_BY = "src/portfolio/t7nw_report.py"
+PURPOSE = ("nw_cap 공식 성과 입력(C, 2016~2025 + 2026 1/5~11/27)과 11/20·11/27 nw_cap 사후 기록(t7nw 보유 재생용, "
+           "forward 기록은 그대로). 사용자 11/30 결정, PM DEC-39")
+# reports/20261120_B_t7rl/.gitattributes와 같은 바이트. 파일을 바이트 그대로 저장한다 (manifest SHA-256 = Git blob)
+GITATTRIBUTES = "# 고정 파일은 바이트 그대로 둔다 (manifest.json의 SHA-256이 OS·autocrlf 설정과 상관없이 같게)\n* -text\n".encode("utf-8")
 SIG26 = "20261130_A_final2026"  # A 최종 모델 2026 신호 (DEC-38 2026 실행과 같다)
 M9_26 = "20261129_PM_m9_2026_v1"  # PM M9 2026 경보 (DEC-38 2026 실행과 같다)
 SIGNAL_END = "2026-11-27"  # 2026 마지막 신호일 (목표는 사후 기록으로만)
@@ -490,6 +496,7 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
         shutil.rmtree(OUT)
     commit = _git_commit()  # 결과 폴더를 만들기 전에 (R-10)
     OUT.mkdir(parents=True)
+    (OUT / ".gitattributes").write_bytes(GITATTRIBUTES)
     pos_rec = {
         "positions/nw_cap_2016_2025.parquet": write_positions(pos10, dates10, OUT / "positions" / "nw_cap_2016_2025.parquet"),
         "positions/nw_cap_2026.parquet": write_positions(pos26, run26, OUT / "positions" / "nw_cap_2026.parquet"),
@@ -526,7 +533,7 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
                              "rebalance": d == t7nw.SEED_DATES[0]} for d, p in seeds.items()},
     }
     (OUT / "metrics.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=1, default=float), encoding="utf-8")
-    (OUT / "README.md").write_text(readme(metrics, kpath), encoding="utf-8")
+    (OUT / "README.md").write_text(readme(metrics, kpath, run_date.isoformat()), encoding="utf-8")
 
     sources = {
         "signals 2016~2025": io.ROOT / io._relative_path("signals", None, rr.SIG_RUN),
@@ -539,8 +546,7 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
     }
     manifest = {
         "run_id": RUN_ID, "made_by": MADE_BY, "made": run_date.isoformat(), "git_head": commit.splitlines()[0],
-        "purpose": ("nw_cap 공식 성과 입력(C, 2016~2025 + 2026 1/5~11/27)과 forward 11/20·11/27 사후 기록(D 기록 교체, "
-                    "t7nw 보유 재생). 사용자 11/30 결정"),
+        "purpose": PURPOSE,
         "files": {p.relative_to(OUT).as_posix(): sha256(p) for p in sorted(OUT.rglob("*")) if p.is_file()},
         "sources": {k: {"path": (p.relative_to(io.ROOT).as_posix() if p.is_relative_to(io.ROOT) else str(p)),
                         "sha256": sha256(p)} for k, p in sources.items()},
@@ -577,8 +583,8 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
     return manifest
 
 
-def readme(metrics: dict[str, Any], kpath: Path) -> str:
-    """C·D가 읽는 설명 (결과 폴더 README.md)."""
+def readme(metrics: dict[str, Any], kpath: Path, made: str) -> str:
+    """C·D가 읽는 설명 (결과 폴더 README.md). made = 결과를 만든 날 (manifest made)."""
     s = metrics["series"]
     p10, p26 = metrics["periods"]["2016_2025"], metrics["periods"]["2026"]
 
@@ -616,14 +622,14 @@ B가 `{MADE_BY}`로 만든 파일입니다. 공식 성과 평가는 2026-11-27 �
   다음 체결일 종가까지 듭니다. 주중 비중은 가격대로 흐르고 비용은 없습니다. 실제로 산 종목은 `ew_kospi_members.parquet`에 있습니다.
 - `cd91_monthly.csv`: B가 쓴 CD 91일물(월, %)입니다. `e_path.csv`: 신호일별 E_RL·E_M8·E입니다.
 
-## D: forward 11/20·11/27 사후 기록
-두 forward 기록(마감 후 기록)을 nw_cap 값으로 바꾸는 파일입니다. 2026 nw_cap 백테스트를 11/27 종가까지 이은 목표입니다.
+## forward 11/20·11/27 사후 기록 (t7nw 보유 재생용)
+forward 기록(`ft-late-*` 태그·positions)은 바꾸지 않습니다 (PM DEC-39). 이 두 파일은 t7nw가 보유 재생에 읽는 nw_cap 사후 기록({made} 생성)입니다.
+2026 nw_cap 백테스트를 11/27 종가까지 이은 목표입니다.
 {seed_lines}
 
-`positions/2026-11-20.parquet`, `positions/2026-11-27.parquet` 자리에 그대로 쓰면 됩니다 (9.3절 형식).
-B의 `t7nw`는 12/4 실행부터 이 두 파일을 실제 보유 재생에 넣어 11/27 보유에서 이어 갑니다.
+B의 `t7nw`는 12/4 실행부터 정식 기록이 없는 이 두 날을 이 파일로 채워 11/27 보유에서 이어 갑니다. 대시보드는 12/4 정식 기록부터 nw_cap입니다.
 
-파일 지문은 `manifest.json`의 `files`에 있습니다.
+파일 지문은 `manifest.json`의 `files`에 있습니다. 파일은 바이트 그대로 저장합니다 (`.gitattributes` `* -text`). 어느 PC에서 받아도 지문이 같습니다.
 """
 
 
