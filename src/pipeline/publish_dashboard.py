@@ -60,6 +60,7 @@ def publish(date: str, target: Path, push: bool = True) -> str:
     code_commit = _git(io.ROOT, "rev-parse", "HEAD")
 
     official = _official_dates(date)
+    index = _index_until(date)   # 배포 대상 파일을 바꾸기 전에 거래일 달력을 검사한다
     for path in MANAGED:
         _remove(target / path)
 
@@ -81,7 +82,9 @@ def publish(date: str, target: Path, push: bool = True) -> str:
         if day <= date:
             _copy_file(io.ROOT / "alerts" / f"{day}.parquet", target, required=True)
     _copy_file(io.ROOT / "forward_log.csv", target, required=True)
-    _write_index_until(date, target)
+    dest = target / "data" / "processed" / "index.parquet"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    index.to_parquet(dest, index=False)
     final = io.ROOT / "reports" / "final"
     for name in io.list_final_reports():
         _copy_file(final / name, target, required=True)
@@ -117,18 +120,24 @@ def _official_dates(date: str) -> list[str]:
     return [day for day in recorded if day <= date and day in published]
 
 
-def _write_index_until(date: str, target: Path) -> None:
-    """거래일 달력(index)을 신호일까지만 올린다. 경보·신호와 같은 날짜까지라 대시보드 경보 기준일이 신호일과 맞는다."""
-    src = io.ROOT / "data" / "processed" / "index.parquet"
-    if not src.is_file():
-        raise PublishError("data/processed/index.parquet가 없다")
-    index = pd.read_parquet(src)
-    index = index[pd.to_datetime(index["date"]) <= pd.Timestamp(date)].reset_index(drop=True)
-    if index.empty:
-        raise PublishError(f"index에 {date} 이전 거래일이 없다")
-    dest = target / "data" / "processed" / "index.parquet"
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    index.to_parquet(dest, index=False)
+def _index_until(date: str) -> pd.DataFrame:
+    """올릴 거래일 달력(index)을 신호일까지 자른다. 경보·신호와 같은 날짜까지라 대시보드 경보 기준일이 신호일과 맞는다.
+
+    공용 스키마로 읽어 검사하고(io.read_table), 신호일의 코스피 200 행이 없으면 PublishError로 멈춘다.
+    달력이 신호일까지 갱신되지 않은 채 배포하면 경보 기준일이 어긋나기 때문이다 (#101 PM 리뷰).
+    """
+    try:
+        index = io.read_table("index")
+    except FileNotFoundError:
+        raise PublishError("data/processed/index.parquet가 없다") from None
+    except io.SchemaError as exc:
+        raise PublishError(f"index가 공용 스키마에 맞지 않는다 ({exc})") from None
+    day = pd.Timestamp(date)
+    if not ((index["date"] == day) & (index["index_code"] == "KOSPI200")).any():
+        last = index["date"].max()
+        raise PublishError(f"index에 신호일 {date} 행이 없다 (마지막 {last:%Y-%m-%d}). "
+                           "주간 실행 1단계로 data/processed를 갱신한 뒤 배포한다")
+    return index[index["date"] <= day].reset_index(drop=True)
 
 
 def _check_target(target: Path) -> None:

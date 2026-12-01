@@ -88,6 +88,27 @@ class PublishTest(unittest.TestCase):
         self.assertNotIn("torch", req)
         self.assertIn(f"배포: 신호일 {DAY}", git(self.tmp / "deploy.git", "log", "-1", "--format=%s"))
 
+    def test_index_without_signal_date_stops_before_touching_target(self):
+        import pandas as pd
+        pd_.publish(DAY, self.target)
+        before = sorted(p.relative_to(self.target).as_posix() for p in self.target.rglob("*")
+                        if p.is_file() and ".git" not in p.parts)
+        index = io.read_table("index")
+        io.write_table("index", index[index["date"] < pd.Timestamp(DAY)])   # 신호일 전까지만 갱신된 달력
+        with self.assertRaisesRegex(pd_.PublishError, f"신호일 {DAY} 행이 없다"):
+            pd_.publish(DAY, self.target)
+        after = sorted(p.relative_to(self.target).as_posix() for p in self.target.rglob("*")
+                       if p.is_file() and ".git" not in p.parts)
+        self.assertEqual(after, before)                                     # 배포 대상 파일은 그대로다
+
+    def test_index_breaking_schema_stops(self):
+        import pandas as pd
+        path = self.src / "data" / "processed" / "index.parquet"
+        bad = pd.read_parquet(path).drop(columns="close")
+        bad.to_parquet(path, index=False)
+        with self.assertRaisesRegex(pd_.PublishError, "공용 스키마"):
+            pd_.publish(DAY, self.target)
+
     def test_streamlit_theme_goes_but_secrets_do_not(self):
         st_dir = self.src / ".streamlit"
         st_dir.mkdir()
