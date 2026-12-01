@@ -1,8 +1,11 @@
-"""src/pipeline/rag_score.py 테스트 (작업 D-11, 6.7절 평가, PM 기준 11/30)."""
+"""src/pipeline/rag_score.py 테스트 (작업 D-11, 6.7절 평가, PM 기준 11/30·12/1)."""
 
+import json
 import shutil
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 
 import pandas as pd
@@ -11,7 +14,8 @@ from src.common import io
 from src.pipeline import rag_score as rs
 
 DAY = "2026-12-04"
-NOTICE = "최근 20거래일 공시: 조회된 근거가 없습니다."
+NO_DISC = "최근 20거래일 공시: 조회된 근거가 없습니다."
+NO_NEWS = "최근 20거래일 뉴스: 조회된 기사가 없습니다."
 
 
 def record(ticker, summary, sources, date=DAY, signal_type="rank"):
@@ -19,16 +23,6 @@ def record(ticker, summary, sources, date=DAY, signal_type="rank"):
             "sources": [{"n": n, "type": "disclosure", "id": f"id{n}", "title": f"공시{n}",
                          "url": f"https://dart.fss.or.kr/x?{n}", "timestamp": ts} for n, ts in sources],
             "disclaimer": io.DISCLAIMER}
-
-
-class TempRootTest(unittest.TestCase):
-    def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
-        self._root, io.ROOT = io.ROOT, self.tmp
-
-    def tearDown(self):
-        io.ROOT = self._root
-        shutil.rmtree(self.tmp, ignore_errors=True)
 
 
 class SplitTest(unittest.TestCase):
@@ -44,20 +38,31 @@ class SplitTest(unittest.TestCase):
     def test_pm_defaults(self):
         self.assertEqual((rs.DEFAULT_N, rs.DEFAULT_SEED), (50, 20261121))
 
+    def test_notice_is_per_sentence(self):
+        self.assertTrue(rs.is_notice(NO_DISC))
+        self.assertTrue(rs.is_notice(NO_NEWS))
+        self.assertFalse(rs.is_notice("조회된 근거가 없습니다만 유상증자를 결정했다 [1]"))   # 인용이 있으면 주장이다
 
-class SheetTest(TempRootTest):
+
+class SheetTest(unittest.TestCase):
     def setUp(self):
-        super().setUp()
+        self.tmp = Path(tempfile.mkdtemp())
         self.recs = [
             record("000010", "공시 A가 있었다 [1]\n공시 B가 있었다 [2]",
                    [(1, f"{DAY}T15:29:59+09:00"), (2, f"{DAY}T15:30:00+09:00")]),   # 2는 15:30 정각 = 그때부터
             record("000020", "근거 없는 문장\n없는 번호 인용 [9]", [(1, "2026-12-01T23:59:59+09:00")]),
-            record("000030", NOTICE, []),                                          # 고정 안내문
+            record("000030", NO_DISC, []),                                         # 안내문만 있는 건
+            record("000040", f"{NO_DISC}\n기사에서 실적 개선이 보도됐다 [1]",           # 공시 안내문 + 뉴스 주장
+                   [(1, "2026-12-03T10:00:00+09:00")]),
         ]
-        io.write_evidence(DAY, self.recs)
+        self.jsonl = self.tmp / "llm.jsonl"
+        self.jsonl.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in self.recs) + "\n", encoding="utf-8")
 
-    def make(self, path, scorer="D", n="3", extra=()):
-        return rs.main(["sheet", "--dates", DAY, "--n", n, "--scorer", scorer, "--out", str(path), *extra])
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def make(self, path, scorer="D", n="4", extra=()):
+        return rs.main(["sheet", "--jsonl", str(self.jsonl), "--n", n, "--scorer", scorer, "--out", str(path), *extra])
 
     def fill(self, path, supported, after):
         df = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
@@ -65,65 +70,85 @@ class SheetTest(TempRootTest):
         df.loc[scored, "supported"], df.loc[scored, "after_cutoff"] = supported, after
         df.to_csv(path, index=False, encoding="utf-8-sig")
 
-    def test_rows_and_auto_flags(self):
-        rows = rs.sheet_rows(self.recs, "D")
-        self.assertEqual(len(rows), 5)
-        a1, a2, b1, b2, notice = rows
+    def test_rows_auto_flags_and_line_notice(self):
+        rows = rs.sheet_rows(self.recs, "D", "abc")
+        self.assertEqual(len(rows), 7)
+        a1, a2, b1, b2, only, mixed_notice, mixed_claim = rows
         self.assertEqual((a1["auto_after_cutoff"], a2["auto_after_cutoff"]), ("", "Y"))
         self.assertEqual((b1["auto_no_citation"], b2["auto_no_citation"]), ("Y", "Y"))
-        self.assertEqual((notice["excluded"], notice["auto_no_citation"]), ("notice", ""))
-        self.assertEqual({r["supported"] for r in rows}, {""})          # 판정 칸은 비워 둔다
+        self.assertEqual((only["excluded"], mixed_notice["excluded"]), ("notice", "notice"))
+        self.assertEqual(mixed_claim["excluded"], "")                    # 같은 건의 실제 주장은 채점한다
+        self.assertEqual({r["input_sha256"] for r in rows}, {"abc"})
 
-    def test_notice_needs_empty_sources(self):
-        with_source = record("000040", NOTICE, [(1, "2026-12-01T23:59:59+09:00")])
-        self.assertFalse(rs.is_notice(with_source))
-        self.assertTrue(rs.is_notice(self.recs[2]))
-
-    def test_same_seed_same_sample_and_short_sample(self):
-        a = rs.sample_records([DAY], 2, seed=7)
-        self.assertEqual([r["ticker"] for r in a], [r["ticker"] for r in rs.sample_records([DAY], 2, seed=7)])
-        self.assertEqual(len(rs.sample_records([DAY], 50, seed=7)), 3)  # 50건 미만이면 모두 쓴다
-
-    def test_short_sample_is_announced(self):
-        from contextlib import redirect_stdout
-        from io import StringIO
+    def test_explicit_jsonl_and_sha256(self):
         out = StringIO()
         with redirect_stdout(out):
-            self.assertEqual(self.make(self.tmp / "d.csv", n="50"), 0)
-        self.assertIn("표본 미달", out.getvalue())
-        self.assertIn("SHA-256", out.getvalue())
-
-    def test_sha256_must_match(self):
-        good = rs.evidence_sha256(DAY)
-        self.assertEqual(self.make(self.tmp / "d.csv", extra=["--sha256", f"{DAY}={good}"]), 0)
-        self.assertEqual(self.make(self.tmp / "x.csv", extra=["--sha256", f"{DAY}={'0' * 64}"]), 1)
+            self.assertEqual(self.make(self.tmp / "d.csv", extra=["--sha256", rs.file_sha256(self.jsonl)]), 0)
+        self.assertIn(rs.file_sha256(self.jsonl), out.getvalue())
+        sheet = pd.read_csv(self.tmp / "d.csv", dtype=str, encoding="utf-8-sig")
+        self.assertEqual(set(sheet["input_sha256"]), {rs.file_sha256(self.jsonl)})   # 표본과 SHA가 같은 파일
+        self.assertEqual(self.make(self.tmp / "x.csv", extra=["--sha256", "0" * 64]), 1)
         self.assertFalse((self.tmp / "x.csv").exists())
 
-    def test_score_excludes_notice_and_counts_p_in_denominator(self):
+    def test_bad_jsonl_is_refused(self):
+        bad = self.tmp / "bad.jsonl"
+        bad.write_text(json.dumps({"date": DAY, "ticker": "000010"}) + "\n", encoding="utf-8")
+        self.assertEqual(rs.main(["sheet", "--jsonl", str(bad), "--scorer", "D", "--out", str(self.tmp / "b.csv")]), 1)
+
+    def test_same_seed_same_sample_and_short_sample(self):
+        a = rs.sample_records(self.recs, 2, seed=7)
+        self.assertEqual([r["ticker"] for r in a], [r["ticker"] for r in rs.sample_records(self.recs, 2, seed=7)])
+        self.assertEqual(len(rs.sample_records(self.recs, 50, seed=7)), 4)
+        out = StringIO()
+        with redirect_stdout(out):
+            self.make(self.tmp / "d.csv", n="50")
+        self.assertIn("표본 미달", out.getvalue())
+
+    def test_score_excludes_notice_lines_and_counts_p(self):
         path = self.tmp / "d.csv"
         self.make(path)
-        self.fill(path, ["Y", "Y", "N", "P"], ["N", "N", "N", "N"])
-        result = rs.score(rs.read_sheet(path))
-        self.assertEqual((result["items"], result["notice_items"], result["sentences"]), (3, 1, 4))
-        self.assertAlmostEqual(result["support_ratio"], 2 / 4)            # Y / (Y + P + N)
-        self.assertFalse(result["pass"])
+        self.fill(path, ["Y", "Y", "N", "P", "Y"], "N")
+        r = rs.score(rs.read_sheet(path))
+        self.assertEqual((r["items"], r["notice_sentences"], r["notice_only_items"], r["sentences"]), (4, 2, 1, 5))
+        self.assertAlmostEqual(r["support_ratio"], 3 / 5)                # Y / (Y + P + N)
+        self.assertFalse(r["pass"])
 
     def test_pass_and_after_cutoff(self):
         path = self.tmp / "d.csv"
         self.make(path)
         self.fill(path, "Y", "N")
         self.assertTrue(rs.score(rs.read_sheet(path))["pass"])
-        self.fill(path, "Y", ["Y", "N", "N", "N"])
-        self.assertFalse(rs.score(rs.read_sheet(path))["pass"])           # 15:30부터의 정보 1건
+        self.fill(path, "Y", ["Y", "N", "N", "N", "N"])
+        self.assertFalse(rs.score(rs.read_sheet(path))["pass"])
 
-    def test_compare_skips_notice(self):
+    def two_sheets(self):
         a, b = self.tmp / "pm.csv", self.tmp / "d.csv"
         self.make(a, "PM")
         self.make(b, "D")
-        self.fill(a, ["Y", "Y", "N", "Y"], "N")
-        self.fill(b, ["Y", "P", "N", "Y"], ["N", "Y", "N", "N"])
-        diff = rs.compare(rs.read_sheet(a), rs.read_sheet(b))
-        self.assertEqual(len(diff), 1)
+        self.fill(a, ["Y", "Y", "N", "Y", "Y"], "N")
+        self.fill(b, ["Y", "P", "N", "Y", "Y"], ["N", "Y", "N", "N", "N"])
+        return a, b
+
+    def test_compare_lists_disagreements(self):
+        a, b = self.two_sheets()
+        self.assertEqual(len(rs.compare(rs.read_sheet(a), rs.read_sheet(b))), 1)
+
+    def test_compare_refuses_different_sentence(self):
+        # 같은 위치에 다른 문장이 있으면 판정이 같아도 비교하지 않는다 (PM #102 리뷰)
+        a, b = self.two_sheets()
+        df = pd.read_csv(b, dtype=str, keep_default_na=False, encoding="utf-8-sig")
+        df.loc[0, "sentence"] = "다른 문장 [1]"
+        df.to_csv(b, index=False, encoding="utf-8-sig")
+        with self.assertRaisesRegex(ValueError, "sentence"):
+            rs.compare(rs.read_sheet(a), rs.read_sheet(b))
+
+    def test_compare_refuses_different_input(self):
+        a, b = self.two_sheets()
+        df = pd.read_csv(b, dtype=str, keep_default_na=False, encoding="utf-8-sig")
+        df["input_sha256"] = "f" * 64
+        df.to_csv(b, index=False, encoding="utf-8-sig")
+        with self.assertRaisesRegex(ValueError, "입력 SHA-256"):
+            rs.compare(rs.read_sheet(a), rs.read_sheet(b))
 
     def test_unfilled_sheet_is_refused(self):
         path = self.tmp / "d.csv"
