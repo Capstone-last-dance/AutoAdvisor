@@ -1,0 +1,282 @@
+{
+  "run_at_kst": "2026-12-01T16:04:02.744512+09:00",
+  "allow_holdout": true,
+  "git_commit": "23293b39cf3b5972a6ab75222ce1586cf50635f9",
+  "git_dirty": true,
+  "inputs_sha256": {
+    "prereg": "26a90394ae818609395cd0574ddd0b28989bf2ddef33a9f5a967de33d39ecd01",
+    "prices": "45e6b63ea811668a7948f9747624299392e2d3b5950611b7f424b5244ad52ae3",
+    "status": "cdd09e9e2201fff5ac07126dd8f4c5553912ed2c730ef2880b10984df0b26251",
+    "index": "378fdedd66554b33f58ecf2e3a6c784f71b4b22f061b470a90fde3fe1138b424",
+    "delisted": "875a6a05c8464bff29fba080606f52f99d56764ecfdd44a9051f059e9a3158f8",
+    "delisted_reused": "a73192de4525b05e626bd24bff5dc30e205546d6ed963bbaf5f9c1ff7ce80a25",
+    "alerts": "f15df0b79f86ec3ef2bc646b3deaaaa8d9b77e7e9cd42b8fb0afec7b56ac849e",
+    "cd91": "08f8c7f6b80a2c14fb7bd126e7ed4b0a85412820eb97cc7c82fbd72c5123437c",
+    "positions_y_base": "b50821ba4e8c97e15212e01af3c7d4ff0c1c9514169cec42c1f4be1563814812",
+    "positions_y_p32": "c188f0274d015a8cf2da901c58a574f58d44af47c5ae56fff0056dc523b4edf3",
+    "positions_y_n120": "6abb1c26bbcd02ea4db65d552ae018a455740264eb911c38cf4a2309d7a2dcff",
+    "positions_y_c53": "8018dcba86d89e48478e96265abe47edac369e070e6f13a0d7b04f7427a73327",
+    "positions_y_e1": "6ea6aec3bc5fa4272d216451ea15e85e027150cc7fc076ea728980a5b1fabd9f",
+    "positions_y_pre": "10aef22f69b63b0f7c0a01bc2f7f36f7ce7a93ea5661b2f7dc08b559f6d189cb",
+    "positions_nw_cap": "9b1fb1622bdd69792d7997c45f182d2597a9df78c7289316db48606cb56ac3d8",
+    "kospi": "cef78d8a7ee472e25993244ccf7f529fc564426a90169af05f92c7e57358b8c6",
+    "b_nav_cd91": "105416256825576abbd0ab84c02678898273189367ed6e322b88c33ac1cb32e9",
+    "b_nav_cash0": "b2cc6ea8451de1245e5134251c2f06277bdb5b449ca5ee5236a85c8dee623cd2",
+    "nwcap_nav": "c97971f024cb6116319e06a01b6224ab3e935b2371081d3d32c91153ef532988"
+  },
+  "cash_source": "FRED IR3TIB01KRM156N",
+  "cash_method": "previous_day_cash_fraction_x_previous_monthly_rate_calendar_days",
+  "metrics": {
+    "mode": "2026",
+    "benchmark_source": "KOSPI composite (provided file)",
+    "period": [
+      "2026-01-05",
+      "2026-11-27"
+    ],
+    "candidates": {
+      "y_base": {
+        "signal_days": 47,
+        "executed_signals": 47,
+        "last_signal_unexecuted_at_end": false,
+        "cd91_filled_months": [
+          "2026-11"
+        ],
+        "first_signal": "2026-01-02",
+        "last_signal": "2026-11-20",
+        "first_fill": "2026-01-05",
+        "last_day": "2026-11-27",
+        "trading_days": 220,
+        "annual_turnover": 6.184533252495294,
+        "cash0": {
+          "cagr": -0.10104807165401763,
+          "mdd": 0.2550457849226694,
+          "annual_excess_vs_kospi": -0.21963750062751775,
+          "final_nav": 0.9111947368204434
+        },
+        "cd91": {
+          "cagr": -0.08919418228564369,
+          "mdd": 0.2528299907178063,
+          "annual_excess_vs_kospi": -0.2077836112591438,
+          "final_nav": 0.9216755692672257
+        },
+        "m9_applied": true,
+        "b_cd91_nav_max_abs_diff": 2.220446049250313e-16,
+        "b_cash0_nav_max_abs_diff": 0.0
+      },
+      "y_p32": {
+        "signal_days": 47,
+        "executed_signals": 47,
+        "last_signal_unexecuted_at_end": false,
+        "cd91_filled_months": [
+          "2026-11"
+        ],
+        "first_signal": "2026-01-02",
+        "last_signal": "2026-11-20",
+        "first_fill": "2026-01-05",
+        "last_day": "2026-11-27",
+        "trading_days": 220,
+        "annual_turnover": 6.0823194197213155,
+        "cash0": {
+          "cagr": -0.1312346030334075,
+          "mdd": 0.25250215896742867,
+          "annual_excess_vs_kospi": -0.24982403200690761,
+          "final_nav": 0.8844248272477723
+        },
+        "cd91": {
+          "cagr": -0.11986992742476443,
+          "mdd": 0.25033007300016796,
+          "annual_excess_vs_kospi": -0.23845935639826454,
+          "final_nav": 0.894516856404445
+        },
+        "m9_applied": true,
+        "b_cd91_nav_max_abs_diff": 5.551115123125783e-16,
+        "b_cash0_nav_max_abs_diff": 2.220446049250313e-16
+      },
+      "y_n120": {
+        "signal_days": 47,
+        "executed_signals": 47,
+        "last_signal_unexecuted_at_end": false,
+        "cd91_filled_months": [
+          "2026-11"
+        ],
+        "first_signal": "2026-01-02",
+        "last_signal": "2026-11-20",
+        "first_fill": "2026-01-05",
+        "last_day": "2026-11-27",
+        "trading_days": 220,
+        "annual_turnover": 5.749127842239223,
+        "cash0": {
+          "cagr": -0.09282362715024528,
+          "mdd": 0.2590978150809773,
+          "annual_excess_vs_kospi": -0.2114130561237454,
+          "final_nav": 0.9184683795261889
+        },
+        "cd91": {
+          "cagr": -0.0809049517534256,
+          "mdd": 0.25691782020511444,
+          "annual_excess_vs_kospi": -0.1994943807269257,
+          "final_nav": 0.9289943454625312
+        },
+        "m9_applied": true,
+        "b_cd91_nav_max_abs_diff": 4.440892098500626e-16,
+        "b_cash0_nav_max_abs_diff": 3.3306690738754696e-16
+      },
+      "y_c53": {
+        "signal_days": 47,
+        "executed_signals": 47,
+        "last_signal_unexecuted_at_end": false,
+        "cd91_filled_months": [
+          "2026-11"
+        ],
+        "first_signal": "2026-01-02",
+        "last_signal": "2026-11-20",
+        "first_fill": "2026-01-05",
+        "last_day": "2026-11-27",
+        "trading_days": 220,
+        "annual_turnover": 4.407879175024153,
+        "cash0": {
+          "cagr": 0.044369702610264516,
+          "mdd": 0.1772269927911282,
+          "annual_excess_vs_kospi": -0.0742197263632356,
+          "final_nav": 1.0386281091776925
+        },
+        "cd91": {
+          "cagr": 0.06134750496505248,
+          "mdd": 0.17393207661771526,
+          "annual_excess_vs_kospi": -0.05724192400844763,
+          "final_nav": 1.0533533920252205
+        },
+        "m9_applied": true,
+        "b_cd91_nav_max_abs_diff": 4.440892098500626e-16,
+        "b_cash0_nav_max_abs_diff": 0.0
+      },
+      "y_e1": {
+        "signal_days": 47,
+        "executed_signals": 47,
+        "last_signal_unexecuted_at_end": false,
+        "cd91_filled_months": [
+          "2026-11"
+        ],
+        "first_signal": "2026-01-02",
+        "last_signal": "2026-11-20",
+        "first_fill": "2026-01-05",
+        "last_day": "2026-11-27",
+        "trading_days": 220,
+        "annual_turnover": 9.382803696446143,
+        "cash0": {
+          "cagr": 0.04535614010156652,
+          "mdd": 0.35561117825160105,
+          "annual_excess_vs_kospi": -0.07323328887193359,
+          "final_nav": 1.0394844989689032
+        },
+        "cd91": {
+          "cagr": 0.046107214881932146,
+          "mdd": 0.3554180728728441,
+          "annual_excess_vs_kospi": -0.07248221409156796,
+          "final_nav": 1.040136486448063
+        },
+        "m9_applied": true,
+        "b_cd91_nav_max_abs_diff": 6.661338147750939e-16,
+        "b_cash0_nav_max_abs_diff": 7.771561172376096e-16
+      },
+      "y_pre": {
+        "signal_days": 47,
+        "executed_signals": 47,
+        "last_signal_unexecuted_at_end": false,
+        "cd91_filled_months": [
+          "2026-11"
+        ],
+        "first_signal": "2026-01-02",
+        "last_signal": "2026-11-20",
+        "first_fill": "2026-01-05",
+        "last_day": "2026-11-27",
+        "trading_days": 220,
+        "annual_turnover": 12.522775994414104,
+        "cash0": {
+          "cagr": 0.17318611825107055,
+          "mdd": 0.1680055257466483,
+          "annual_excess_vs_kospi": 0.05459668927757044,
+          "final_nav": 1.1496308735169107
+        },
+        "cd91": {
+          "cagr": 0.19508777685703294,
+          "mdd": 0.16600263094691547,
+          "annual_excess_vs_kospi": 0.07649834788353282,
+          "final_nav": 1.168345413261251
+        },
+        "m9_applied": true,
+        "b_cd91_nav_max_abs_diff": 0.0,
+        "b_cash0_nav_max_abs_diff": 0.0
+      },
+      "nw_cap": {
+        "signal_days": 47,
+        "executed_signals": 47,
+        "last_signal_unexecuted_at_end": false,
+        "cd91_filled_months": [
+          "2026-11"
+        ],
+        "first_signal": "2026-01-02",
+        "last_signal": "2026-11-20",
+        "first_fill": "2026-01-05",
+        "last_day": "2026-11-27",
+        "trading_days": 220,
+        "annual_turnover": 3.3923686611823936,
+        "cash0": {
+          "cagr": 0.030626146426044,
+          "mdd": 0.12475285207280529,
+          "annual_excess_vs_kospi": -0.08796328254745611,
+          "final_nav": 1.026685709782818
+        },
+        "cd91": {
+          "cagr": 0.051564061677959794,
+          "mdd": 0.12104372740812297,
+          "annual_excess_vs_kospi": -0.06702536729554032,
+          "final_nav": 1.0448716442356245
+        },
+        "m9_applied": true,
+        "b_cd91_nav_max_abs_diff": 0.0,
+        "b_cash0_nav_max_abs_diff": 0.0
+      }
+    },
+    "benchmarks": {
+      "k_100": {
+        "equity_weight": 1.0,
+        "cagr": 0.11858942897350011,
+        "mdd": 0.48461416087464537,
+        "final_nav": 1.102783610617563,
+        "cd91_filled_months": [
+          "2026-11"
+        ]
+      },
+      "k_mix": {
+        "equity_weight": 0.46610700000000005,
+        "cagr": 0.12034161728898218,
+        "mdd": 0.24384241998607237,
+        "final_nav": 1.1042915342320432,
+        "cd91_filled_months": [
+          "2026-11"
+        ]
+      },
+      "k_wbase": {
+        "equity_weight": 0.5588826769222035,
+        "cagr": 0.12847863411733562,
+        "mdd": 0.2899395931420866,
+        "final_nav": 1.1112902902699544,
+        "cd91_filled_months": [
+          "2026-11"
+        ]
+      },
+      "k_wnwcap": {
+        "equity_weight": 0.3209010403712683,
+        "cagr": 0.10074826227993783,
+        "mdd": 0.16839260341975015,
+        "final_nav": 1.087412430315006,
+        "cd91_filled_months": [
+          "2026-11"
+        ]
+      }
+    },
+    "b_cash0_daily_available": true,
+    "b_cd91_daily_available": true
+  }
+}
