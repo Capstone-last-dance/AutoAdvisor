@@ -1,0 +1,173 @@
+{
+  "run_at_kst": "2026-12-01T16:37:01.898388+09:00",
+  "allow_holdout": true,
+  "git_commit": "b0a30e61153c06d49bb2105a245e22be992db29d",
+  "git_dirty": true,
+  "inputs_sha256": {
+    "prereg": "26a90394ae818609395cd0574ddd0b28989bf2ddef33a9f5a967de33d39ecd01",
+    "prices": "45e6b63ea811668a7948f9747624299392e2d3b5950611b7f424b5244ad52ae3",
+    "status": "cdd09e9e2201fff5ac07126dd8f4c5553912ed2c730ef2880b10984df0b26251",
+    "index": "378fdedd66554b33f58ecf2e3a6c784f71b4b22f061b470a90fde3fe1138b424",
+    "delisted": "875a6a05c8464bff29fba080606f52f99d56764ecfdd44a9051f059e9a3158f8",
+    "delisted_reused": "a73192de4525b05e626bd24bff5dc30e205546d6ed963bbaf5f9c1ff7ce80a25",
+    "alerts_2016_2025": "f537cc819973b84a84ca1ed545288795a35d225d731fdb472726cdd14166ddc9",
+    "positions_2016_2025": "d6129b77d5ad9eff56587bafe5ff571cb049a87a6c15c354c31fdb2254bfd049",
+    "b_nav_2016_2025": "5af98456c69705dd28d62ded2ce719352998b234f6784fb4040b8bb4631dd2cf",
+    "b_nav_2026": "c97971f024cb6116319e06a01b6224ab3e935b2371081d3d32c91153ef532988",
+    "ew_members": "a5d43b111623e9939b0c58ba9e0cbb7d942df5c3c113fbe5d2e9f749a29ba853",
+    "c11_nav_2026": "abb2f7b8689adbbf18f9319814da3a169306db323f80eb565629f7491649a943",
+    "c11_metrics_2026": "6941dd3511bf7dbbb184400fd6bea82e8733265404af0a5bf977bb88e98b0190",
+    "cd91": "08f8c7f6b80a2c14fb7bd126e7ed4b0a85412820eb97cc7c82fbd72c5123437c",
+    "kospi": "cef78d8a7ee472e25993244ccf7f529fc564426a90169af05f92c7e57358b8c6"
+  },
+  "cash_source": "FRED IR3TIB01KRM156N",
+  "cash_method": "previous_day_cash_fraction_x_previous_monthly_rate_calendar_days",
+  "metrics": {
+    "comparison_basis": "KOSPI composite, equal-weight KOSPI, KOSPI + CD91 at nw_cap mean equity",
+    "first_fill_cost": "nw_cap NAV starts from pre-fill 1; segment first-fill costs are included in cumulative return and CAGR",
+    "old_equity_weight": 0.3880850079812822,
+    "new_equity_weight": 0.3209010403712683,
+    "b_c_daily_nav_max_abs_diff": {
+      "nw_cap_2016_2025": 4.440892098500626e-16,
+      "nw_cap_cash0_2016_2025": 0.0,
+      "nw_cap_2026": 0.0,
+      "ew_kospi_2016_2025": 0.0,
+      "ew_kospi_2026": 0.0,
+      "kospi_2016_2025": 0.0,
+      "kospi_2026": 0.0
+    },
+    "strategies": {
+      "nw_cap": {
+        "2016_2025": {
+          "start": "2016-01-11",
+          "end": "2025-12-30",
+          "trading_days": 2446,
+          "cumulative_return": 0.7332584090595216,
+          "cagr": 0.058300438628658746,
+          "mdd": 0.16405500885400126,
+          "sharpe_vs_cd91": 0.510871640443991,
+          "final_nav": 1.7332584090595216,
+          "annual_turnover": 3.225607118580211
+        },
+        "2026": {
+          "start": "2026-01-05",
+          "end": "2026-11-27",
+          "trading_days": 220,
+          "cumulative_return": 0.04487164423562451,
+          "cagr": 0.051564061677959794,
+          "mdd": 0.12104372740812297,
+          "sharpe_vs_cd91": 0.2115631844582657,
+          "final_nav": 1.0448716442356245
+        },
+        "chained": {
+          "start": "2016-01-11",
+          "end": "2026-11-27",
+          "trading_days": 2666,
+          "cumulative_return": 0.811032563759245,
+          "cagr": 0.05774291872076809,
+          "mdd": 0.16405500885400126,
+          "sharpe_vs_cd91": 0.4475179874509449,
+          "final_nav": 1.811032563759245
+        }
+      },
+      "ew_kospi": {
+        "2016_2025": {
+          "start": "2016-01-11",
+          "end": "2025-12-30",
+          "trading_days": 2446,
+          "cumulative_return": 0.9246070285020849,
+          "cagr": 0.0697799162487851,
+          "mdd": 0.5060884634488023,
+          "sharpe_vs_cd91": 0.35403560226155467,
+          "final_nav": 1.9246070285020849
+        },
+        "2026": {
+          "start": "2026-01-05",
+          "end": "2026-11-27",
+          "trading_days": 220,
+          "cumulative_return": -0.10693129722846983,
+          "cagr": -0.12150185044668904,
+          "mdd": 0.31578726814431135,
+          "sharpe_vs_cd91": -0.3823934898776606,
+          "final_nav": 0.8930687027715302
+        },
+        "chained": {
+          "start": "2016-01-11",
+          "end": "2026-11-27",
+          "trading_days": 2666,
+          "cumulative_return": 0.7188063022893263,
+          "cagr": 0.052530050752776614,
+          "mdd": 0.5060884634488023,
+          "sharpe_vs_cd91": 0.2521667179362532,
+          "final_nav": 1.7188063022893263
+        }
+      },
+      "kospi": {
+        "2016_2025": {
+          "start": "2016-01-11",
+          "end": "2025-12-30",
+          "trading_days": 2446,
+          "cumulative_return": 1.2240241920162127,
+          "cagr": 0.08583583025461028,
+          "mdd": 0.4389786736150936,
+          "sharpe_vs_cd91": 0.43706171830474644,
+          "final_nav": 2.2240241920162127
+        },
+        "2026": {
+          "start": "2026-01-05",
+          "end": "2026-11-27",
+          "trading_days": 220,
+          "cumulative_return": 0.10278361061756303,
+          "cagr": 0.11858942897350011,
+          "mdd": 0.48461416087464537,
+          "sharpe_vs_cd91": 0.4377746948705148,
+          "final_nav": 1.102783610617563
+        },
+        "chained": {
+          "start": "2016-01-11",
+          "end": "2026-11-27",
+          "trading_days": 2666,
+          "cumulative_return": 1.4526174285724474,
+          "cagr": 0.08850198248997443,
+          "mdd": 0.48461416087464537,
+          "sharpe_vs_cd91": 0.38227497592911697,
+          "final_nav": 2.4526174285724474
+        }
+      },
+      "kospi_cash_mix": {
+        "2016_2025": {
+          "start": "2016-01-11",
+          "end": "2025-12-30",
+          "trading_days": 2446,
+          "cumulative_return": 0.5999357228634927,
+          "cagr": 0.049609455975488714,
+          "mdd": 0.17760996011318764,
+          "sharpe_vs_cd91": 0.43706171830474827,
+          "final_nav": 1.5999357228634927
+        },
+        "2026": {
+          "start": "2026-01-05",
+          "end": "2026-11-27",
+          "trading_days": 220,
+          "cumulative_return": 0.0874124303150059,
+          "cagr": 0.10074826227993783,
+          "mdd": 0.16839260341975015,
+          "sharpe_vs_cd91": 0.43777469487051823,
+          "final_nav": 1.087412430315006
+        },
+        "chained": {
+          "start": "2016-01-11",
+          "end": "2026-11-27",
+          "trading_days": 2666,
+          "cumulative_return": 0.7397899927467864,
+          "cagr": 0.053737979486049525,
+          "mdd": 0.17760996011318764,
+          "sharpe_vs_cd91": 0.40062497914681494,
+          "final_nav": 1.7397899927467864
+        }
+      }
+    },
+    "c11_2026_run_at_kst": "2026-12-01T16:04:02.744512+09:00",
+    "c11_2026_git_commit": "23293b39cf3b5972a6ab75222ce1586cf50635f9"
+  }
+}
