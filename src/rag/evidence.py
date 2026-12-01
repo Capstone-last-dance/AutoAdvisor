@@ -9,12 +9,15 @@ from src.common import io
 from src.data.calendar import signal_dates
 from src.data.disclosures import DATE_ONLY_AVAILABLE_TIME, build_disclosures
 from src.events import alerts as m9
+from src.rag import news as m6_news
 
 _CLOSE = pd.Timedelta(hours=15, minutes=30)
 _INPUTS = {"signals", "index", "tickers", "alerts"}
 _DART_URL = "https://dart.fss.or.kr/dsaf001/main.do?rcpNo="
 _DISCLOSURE_TYPES = {"B": "주요사항보고", "I": "거래소공시"}
 _NO_EVIDENCE = "최근 20거래일 공시: 조회된 근거가 없습니다."
+_NO_NEWS = "최근 20거래일 뉴스: 조회된 기사가 없습니다."
+_NEWS_NOT_COLLECTED = "최근 20거래일 뉴스: 수집되지 않은 기간입니다."
 _RESTRICTED_WORDS = re.compile(r"매수|매도|추천|(?:가격|주가)\s*전망|목표\s*주가")
 
 
@@ -31,7 +34,9 @@ def m6_step(ctx) -> None:
     근거에 넣지 않는다. `ev_*`(`signal_day_disclosures`)와 같은 규칙이라 근거와 피처는 같은 공시 버전을 쓴다.
     그래서 신호일 t 08:00~15:30 KST에 t−1까지의 B·I 수집이 끝나 있어야 하고, 아니면 `AlertsNotCollected`로 멈춘다.
     경보 대상은 DEC-32대로 기록 마감 전에 생성된 경보 파일을 쓴다(경보 파일은 d 다음 날 08:00 이후에 생긴다).
-    뉴스와 LLM 요약은 이 템플릿 범위 밖이다.
+    뉴스는 `src.rag.news` 규칙으로 달력일 [t−19 거래일, t)의 기사 중 최대 두 건을 공시 뒤 번호로 붙인다. 다운로드가
+    t 15:30 KST 전에 끝난 뉴스 런만 쓰고, 창을 덮는 런이 없으면 멈추지 않고 '수집되지 않은 기간'으로 적는다.
+    LLM 요약은 `src.rag.summarize`가 따로 한다.
     """
     date = ctx.date
     stubbed = _INPUTS & ctx.stub_tables
@@ -69,11 +74,16 @@ def m6_step(ctx) -> None:
     selected = documents[documents["ticker"].isin(targets)]
     ordered = selected.sort_values(["available_at", "rcept_no"], ascending=False)
     by_ticker = {ticker: group.head(3) for ticker, group in ordered.groupby("ticker")}
+    news = m6_news.signal_day_news(day, receipt_days[0], cutoff, sorted(targets))
     records = [
-        _evidence_record(date, ticker, signal_type, by_ticker.get(ticker))
+        _evidence_record(date, ticker, signal_type, by_ticker.get(ticker), news[ticker])
         for ticker, signal_type in sorted(targets.items())
     ]
     io.write_evidence(date, records)
+    statuses = [item.status for item in news.values()]
+    ctx.log.info("6단계 PM: 뉴스 수집됨 %d·미수집 %d종목, 뉴스 출처 %d건",
+                 statuses.count(m6_news.COLLECTED), statuses.count(m6_news.NOT_COLLECTED),
+                 sum(len(item.articles) for item in news.values()))
 
 
 def _recent_alert_tickers(previous: pd.Timestamp, day: pd.Timestamp, cutoff: pd.Timestamp,
@@ -173,7 +183,8 @@ def _latest_versions(observations: pd.DataFrame, receipt_days: pd.DatetimeIndex)
     )
 
 
-def _evidence_record(date: str, ticker: str, signal_type: str, documents: pd.DataFrame | None) -> dict:
+def _evidence_record(date: str, ticker: str, signal_type: str, documents: pd.DataFrame | None,
+                     news: m6_news.TickerNews | None = None) -> dict:
     lines = []
     sources = []
     if documents is not None:
@@ -188,11 +199,38 @@ def _evidence_record(date: str, ticker: str, signal_type: str, documents: pd.Dat
                 "url": _DART_URL + row.rcept_no,
                 "timestamp": row.available_at.tz_convert(m9.KST).isoformat(),
             })
+    lines = lines or [_NO_EVIDENCE]
+    if news is not None:
+        lines += _news_lines(news, sources)
     return {
         "date": date,
         "ticker": ticker,
         "signal_type": signal_type,
-        "summary": "\n".join(lines) or _NO_EVIDENCE,
+        "summary": "\n".join(lines),
         "sources": sources,
         "disclaimer": io.DISCLAIMER,
     }
+
+
+def _news_lines(news: m6_news.TickerNews, sources: list[dict]) -> list[str]:
+    """뉴스 근거 줄을 만들고 출처를 `sources` 뒤에 번호를 이어 붙인다."""
+    if news.status == m6_news.NOT_COLLECTED:
+        return [_NEWS_NOT_COLLECTED]
+    if news.articles.empty:
+        return [_NO_NEWS]
+    lines = []
+    for row in news.articles.itertuples(index=False):
+        n = len(sources) + 1
+        title = _RESTRICTED_WORDS.sub("…", " ".join(str(row.title).split()))
+        press = f"{row.press}, " if isinstance(row.press, str) and row.press.strip() else ""
+        lines.append(f"최근 20거래일 뉴스: {title} ({press}{row.date:%Y-%m-%d}) [{n}]")
+        url = row.url if isinstance(row.url, str) and row.url.startswith(("http://", "https://")) else None
+        sources.append({
+            "n": n,
+            "type": "news",
+            "id": row.news_id,
+            "title": row.title,
+            "url": url,
+            "timestamp": row.available_at.isoformat(),
+        })
+    return lines
