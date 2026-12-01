@@ -501,12 +501,12 @@ python -m src.pipeline.forward_ready --date YYYY-MM-DD
 | 공시 사전점검 | PM `disclosure_preflight`가 있으면 결과(예: 38/38). 신호일 15:30 전에 확인한다 |
 | OpenDART 키 | `.env`에 키가 있는지 (값은 보지 않는다) |
 
-❌가 하나라도 있으면 종료 코드 2다. 주간 운영 순서(12/4부터):
+누락과 일정을 미리 확인하는 **선택 점검**이다. ❌가 있으면 종료 코드 2로 알려 주지만 기록을 막지는 않는다. 주간 운영 순서(12/4부터):
 
-1. 금요일(신호일) 15:30 전: 공시 사전점검을 확인한다 (`forward_ready`의 공시 항목).
+1. 금요일(신호일) 15:30 전: 공시 사전점검 도구(`disclosure_preflight`)가 있으면 결과를 참고한다 (`forward_ready`의 공시 항목).
 2. 토요일 오전: 윤하님 자동 업로드 `A_raw_incremental/openapi`를 `data/raw/2026-11-02/`에 합친다.
 3. 토요일 08:00 뒤: 경보 파일을 신호일까지 만든다 (`run_daily_alerts --from … --to <신호일>`).
-4. `forward_ready`가 ❌ 없이 끝나면 `forward/YYYYMMDD` 브랜치에서 `run_weekly --source-commit <main 해시>`로 기록한다.
+4. 담당자가 `forward_ready` 결과를 확인한 뒤 `forward/YYYYMMDD` 브랜치에서 `run_weekly --source-commit <main 해시>`로 기록한다.
 5. 기록 뒤 `publish_dashboard`로 대시보드를 갱신하고, 경보 파일 PR을 올린다.
 
 #### 일간 경보
