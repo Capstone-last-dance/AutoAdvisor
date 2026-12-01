@@ -143,7 +143,11 @@ def forward_test_commit(ctx: StepContext) -> None:
         ctx.log.warning("7단계: 기록 시 이탈 사항 상세: %s", note)
     commit_hash = forward_test.record(ctx.date, source_commit=ctx.source_commit, memo=deviation_memo(ctx.date, deviations),
                                       late=ctx.late, parallel=_parallel_written(ctx))
-    ctx.log.info("7단계: 신호 커밋 %s를 forward_log.csv에 기록하고 push했다", commit_hash)
+    if ctx.late is not None:   # 마감 후 기록은 forward_log.csv에 적지 않고 ft-late-* 태그만 남긴다
+        ctx.log.info("7단계: 신호 커밋 %s를 마감 후 기록(ft-late-%s 태그)으로 push했다. forward_log.csv에는 적지 않았다",
+                     commit_hash, ctx.date.replace("-", ""))
+    else:
+        ctx.log.info("7단계: 신호 커밋 %s를 forward_log.csv에 기록하고 push했다", commit_hash)
 
 
 # 커밋 메시지는 push되어 공개된다. 이탈 문장에는 예외 메시지(로컬 경로 등)가 섞일 수 있어
