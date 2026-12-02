@@ -1,6 +1,6 @@
 # 작업 진행 현황
 
-마지막 갱신: 2026-11-30
+마지막 갱신: 2026-12-02
 
 아래 표는 전체 명세의 작업 ID 단위 상태이며 세부 단계 완료와 구분한다. 개인 작업 기록·실행 로그·수집 원본은 Git에서 제외하고, 이 문서에는 팀 진행 현황과 남은 과제를 기록한다.
 
@@ -21,7 +21,7 @@
 | PM-13 | PM 장지원 | 12/11 | 진행 중 | 명세 6.7절, D-11 | 11/21 무작위 표본 추출·독립 채점·합의 집계 준비. 11/27·12/4 근거로 실제 50건 평가 예정 |
 | PM-14 | PM 장지원 | 12/1 | 완료 | [DEC-38](decisions.md), [DEC-39](decisions.md), [변경 기록](deviation_log.md), `configs/prereg.yaml` | 11/26 팀 합의(DEC-38)로 개봉일을 12/1로 바꿨다(#91, 11/29 병합). PM 입력: M9 2026 최종 경보(11/27까지, `f15df0b7…`, 11/29 B 전달), pair32 2026 점수(`508359ad…`, 11/30 B 전달). 12/1 팀 회의(DEC-39)로 발표 모델은 nw_cap, 성과는 11/27 종가까지다. C-11 실행 승인은 [PM-14 실행 승인](decisions.md#pm-14-실행-승인-2026-12-01-pm-장지원)에 적었고, C-11 실행 뒤 run_id를 그 절에 적는다 |
 | PM-15 | PM 장지원 | 12/14 | 대기 | | |
-| PM-16 | PM 장지원 | 매주 | 진행 중 | docs/decisions.md; docs/deviation_log.md | 주간 회의 진행, decisions·deviation 기록 갱신 중 (DEC-34까지) |
+| PM-16 | PM 장지원 | 매주 | 진행 중 | docs/decisions.md; docs/deviation_log.md | 주간 회의 진행, decisions·deviation 기록 갱신 중. 12/2 기준 DEC-40까지 (DEC-38 11/26 2026 평가 방식, DEC-39 12/1 팀 회의 발표 모델 nw_cap·성과 기준, DEC-40 Q-16 종목명 표시), deviation_log는 12/1 행까지 |
 | PM-17 | PM 장지원 | 11/8 | 완료 | docs/프로젝트_구조_및_역할분담_v0.3.md 부록 3 Q-07·Q-09·Q-10·Q-11, 4.9절; docs/decisions.md DEC-10 | 네 항목 모두 근거 링크 있음(완료 기준). 11/17 종결: Q-07 공시 2010-01-01~2026-11-16 862,444행을 한도 안에서 수집, T6 금액은 DEC-10 원문 판정(표본 10건, #69). Q-09 KR-FinBert-SC 전체 2,883,078건 계산·v7 보완 108,082건 재현 확인(#68). Q-10 Qwen3-1.7B PM PC GPU 실측(VRAM 3.4GB, 1건 3.4~3.9초, 63건 중 LLM 57, #71). Q-11 날짜표·DEC-31이 A-05 `ss_regime`에 반영. 한계: OpenDART 키별 한도 미확인, 감성 모델 가중치 이용 조건·학습 기간 미확인(PM 위험 수용), T6 원문 판정 자동화는 11/27 이후 검토, LLM 충실도 최종 판단은 PM-13. 기한 초과 사유: 실측(Q-10)과 실제 계산(Q-09) 결과로 닫으려고 미뤘다 |
 | A-01 | A 김윤하 | 10/30 | 완료 | docs/프로젝트_구조_및_역할분담_v0.3.md 부록 3 Q-01~Q-05·Q-14·Q-15 | KRX Open API 원문으로 확인하고 근거 링크 기입. Q-06(관리종목 이력)은 원천을 못 찾아 PM 공동 조사로 남고, DEC-24 (4)가 universe v1을 관리종목 단계 미적용으로 확정 |
 | A-02 | A 김윤하 | 11/2 | 완료 | src/data/ (collect_openapi, build_openapi, adjust, universe, sector_kind 등); tests/data/; [PR #27](https://github.com/Capstone-last-dance/AutoAdvisor/pull/27) | KRX Open API 수집·정제. prices·index·tickers·status·universe·delisted·delisted_reused·sector 생성(2010-01-04~2026-11-06, prices 9,345,272행). investor_flows는 만들지 않음(DEC-22), sector v1은 KIND 현재 분류(DEC-23), status 일별·is_admin 결측 허용, universe v1은 관리종목 단계 미적용(DEC-24 (4)). 처리 데이터는 팀 드라이브 폴더로 파일 단위 공유(11/8판). pykrx 경로는 약관 문제로 폐기 |
