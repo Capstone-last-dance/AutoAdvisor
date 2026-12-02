@@ -156,6 +156,7 @@ _DEVIATION_REASONS = (
     (re.compile(r"M9 쿨다운 없이 계산"), "M9 쿨다운 없이 계산 (PM 11/9 결정)"),
     (re.compile(r"M9 체결 지도 없이 계산"), "M9 체결 지도 없이 계산 (PM 11/9 결정)"),
     (re.compile(r"선택 단계 실패"), "B 병행 모델 기록 실패, 공식 기록은 그대로 (PM 11/20 결정)"),
+    (re.compile(r"nw_cap E_RL 없이 계산"), "nw_cap E_RL 없이 E = E_M8로 계산 (DEC-39 대체 규칙)"),
 )
 PARALLEL_FAILED_KEY = "parallel_failed"    # 선택 단계가 실패하면 그 주의 병행 파일을 커밋하지 않는다
 PARALLEL_WRITTEN_KEY = "parallel_written"  # 5b(#81)가 이번 실행에서 성공적으로 쓴 병행 비중 파일 경로
