@@ -4,6 +4,9 @@ r"""run_weekly 5b단계 (선택 단계): B-09 병행 모델 T7-80-C53의 forward
 D의 run_weekly가 M8(5단계) 뒤에 `src.portfolio.t7c53:step`을 부르고, forward_test.record가 공식 기록과 같은
 ft-{t} 커밋·태그에 `positions/wf_{YYYYMMDD}_B_t7c53.parquet`을 넣는다 (D PR #77).
 
+끝 (2026-11-30 사용자 A안): END(2026-12-04) 신호일부터 공식 비중이 B forward 모델 nw_cap(src/portfolio/t7nw.py)으로 바뀌어
+이 병행 기록은 쓰지 않는다 (11/27 기록이 마지막). 함수는 그 전 신호일을 다시 만들 때를 위해 남긴다.
+
 규칙 (forward)
 - 시작: splits.forward_test.ml_signals_from(2026-11-27). 그 전 신호일에는 쓰지 않는다 (11/6~11/20은 baseline 신호).
 - 순위: 종목마다 rank_score를 그 종목의 최근 4개 ML 신호일(t 포함, 시작일부터) 평균으로 바꾸고 U_t 안에서 다시 매긴다
@@ -35,6 +38,7 @@ from src.portfolio.params import BufferRuleParams, RiskLayerParams
 from src.portfolio.risk_layer import check_invariants, compute_regime_mc, positions_frame, risk_layer_weights
 
 NAME = "t7c53"
+END = pd.Timestamp("2026-12-04")  # 이 신호일부터 쓰지 않는다 (t7nw.START와 같다, 사용자 11/30 A안)
 E = t7rl.E_C53
 CONSTRUCTOR = "buffer"
 # D의 함수 (PR #77). "모듈:함수"로 연결한다 (R-17). 테스트는 함수를 직접 넣는다
@@ -113,6 +117,10 @@ def step(ctx) -> None:
     ctx.memory.pop(WRITTEN_KEY, None)
     if pd.Timestamp(t) < start:
         ctx.log.info("5b단계 B 병행: %s는 시작일(%s) 전이라 쓰지 않는다", t, start.date())
+        return
+    if pd.Timestamp(t) >= END:
+        ctx.log.info("5b단계 B 병행: %s부터는 공식 비중이 nw_cap이라(사용자 11/30 A안) T7-80-C53 병행 기록을 쓰지 않는다",
+                     END.date())
         return
     stub = weekly._stub_inputs(ctx, (*weekly.SIGNAL_INPUTS, *weekly.ENGINE_INPUTS))
     if stub:
