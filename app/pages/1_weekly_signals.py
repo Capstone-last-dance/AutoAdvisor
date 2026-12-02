@@ -10,12 +10,13 @@ latest = ui.start_page("이번 주 신호", "급락 위험이 큰 종목은 먼�
 PROB = st.column_config.ProgressColumn("급락 확률", min_value=0.0, max_value=1.0, format="percent", color="red")
 SCORE = st.column_config.ProgressColumn("순위 점수", min_value=0.0, max_value=1.0, format="%.3f", color="green")
 WEIGHT = st.column_config.ProgressColumn("목표 비중", min_value=0.0, max_value=0.2, format="percent", color="blue")
-CODE = st.column_config.TextColumn("종목코드")
+CODE = st.column_config.TextColumn("종목")   # "종목명 (종목코드)"
 
 if latest is None:
     st.info("아직 신호 파일이 없습니다.")
 else:
     signals = ui.read("signals", latest)
+    names = ui.ticker_names()
     positions = ui.read("positions", latest)
 
     if signals is not None:
@@ -40,9 +41,9 @@ else:
             st.write("이번 신호일에는 진입 금지 경보가 없습니다.")
         else:
             st.dataframe(pd.DataFrame({
-                "종목코드": flagged["ticker"],
+                "종목": ui.ticker_labels(flagged["ticker"], names),
                 "crash_prob": flagged["crash_prob"],
-            }), hide_index=True, column_config={"종목코드": CODE, "crash_prob": PROB})
+            }), hide_index=True, column_config={"종목": CODE, "crash_prob": PROB})
 
         ui.section("진입 후보", f"경보 종목과 M9 쿨다운 종목을 뺀 상위 {ui.CANDIDATE_COUNT}종목",
                    ui.badge("순위 상위", "green"))
@@ -58,10 +59,10 @@ else:
                        f"뺀 상위 {ui.CANDIDATE_COUNT}종목입니다.")
             st.dataframe(pd.DataFrame({
                 "rank": candidates["rank"],
-                "종목코드": candidates["ticker"],
+                "종목": ui.ticker_labels(candidates["ticker"], names),
                 "rank_score": candidates["rank_score"],
             }), hide_index=True,
-                column_config={"rank": st.column_config.NumberColumn("순위"), "종목코드": CODE, "rank_score": SCORE})
+                column_config={"rank": st.column_config.NumberColumn("순위"), "종목": CODE, "rank_score": SCORE})
 
     ui.section("모델 포트폴리오", "버퍼 규칙과 리스크 레이어를 거친 목표 비중", ui.badge("정보 제공용", "blue"))
     if positions is None or positions.empty:
@@ -73,8 +74,8 @@ else:
         col2.metric("E_t", f"{positions['exposure'].iloc[0]:.2f}")
         col3.metric("regime_mc", int(positions["regime_mc"].iloc[0]))
         st.dataframe(pd.DataFrame({
-            "종목코드": stocks["ticker"],
+            "종목": ui.ticker_labels(stocks["ticker"], names),
             "목표 비중": stocks["target_weight"],
-        }), hide_index=True, column_config={"종목코드": CODE, "목표 비중": WEIGHT})
+        }), hide_index=True, column_config={"종목": CODE, "목표 비중": WEIGHT})
 
 ui.end_page()

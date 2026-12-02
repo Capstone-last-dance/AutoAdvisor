@@ -41,8 +41,9 @@ else:
         top = flagged.sort_values("crash_prob", ascending=False).head(8)
         ui.section("급락 위험 상위 종목", f"신호일 {latest} · 20거래일 내 지수 대비 −15%p 급락 확률",
                    ui.badge("진입 금지 경보", "red"))
+        names = ui.ticker_names()
         rows = "".join(
-            f'<div class="row"><span class="i">{i}</span><span class="c">{ui.esc(r.ticker)}</span>'
+            f'<div class="row"><span class="i">{i}</span><span class="c">{ui.esc(ui.ticker_label(r.ticker, names))}</span>'
             f'<span class="bar"><i style="width:{max(2.0, float(r.crash_prob) * 100):.1f}%"></i></span>'
             f'<span class="p">{float(r.crash_prob):.0%}</span></div>'
             for i, r in enumerate(top.itertuples(), start=1))
