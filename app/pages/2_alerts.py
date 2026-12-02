@@ -34,7 +34,7 @@ elif ready and alerts is not None:
     ui.section("경보 목록", "최신순", ui.badge("주중 경보", "amber"))
     st.dataframe(pd.DataFrame({
         "날짜": alerts["date"].dt.strftime("%Y-%m-%d"),
-        "종목코드": alerts["ticker"],
+        "종목": ui.ticker_labels(alerts["ticker"], ui.ticker_names()),
         "경보 유형": alerts["trigger_type"].map(lambda t: triggers.get(t, t)),
         "공시명": alerts["report_nm"],
         "접수번호": alerts["rcept_no"],
