@@ -85,6 +85,8 @@ def publish(date: str, target: Path, push: bool = True) -> str:
     dest = target / "data" / "processed" / "index.parquet"
     dest.parent.mkdir(parents=True, exist_ok=True)
     index.to_parquet(dest, index=False)
+    # 종목명 표시용 (KRX 공개 정보). 없으면 대시보드는 종목코드만 보인다
+    _copy_file(io.ROOT / "data" / "processed" / "tickers.parquet", target, required=False)
     final = io.ROOT / "reports" / "final"
     for name in io.list_final_reports():
         _copy_file(final / name, target, required=True)

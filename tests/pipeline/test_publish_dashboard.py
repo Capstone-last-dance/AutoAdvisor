@@ -88,6 +88,13 @@ class PublishTest(unittest.TestCase):
         self.assertNotIn("torch", req)
         self.assertIn(f"배포: 신호일 {DAY}", git(self.tmp / "deploy.git", "log", "-1", "--format=%s"))
 
+    def test_tickers_go_for_names_when_present(self):
+        pd_.publish(DAY, self.target)
+        self.assertNotIn("data/processed/tickers.parquet", self.deployed())   # 없으면 건너뛴다
+        (self.src / "data" / "processed" / "tickers.parquet").write_bytes(b"tickers")
+        pd_.publish(DAY, self.target)
+        self.assertIn("data/processed/tickers.parquet", self.deployed())
+
     def test_index_without_signal_date_stops_before_touching_target(self):
         import pandas as pd
         pd_.publish(DAY, self.target)
