@@ -8,6 +8,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 
 from src.common import io
@@ -89,9 +91,13 @@ class PublishTest(unittest.TestCase):
         self.assertIn(f"배포: 신호일 {DAY}", git(self.tmp / "deploy.git", "log", "-1", "--format=%s"))
 
     def test_tickers_go_for_names_when_present(self):
-        pd_.publish(DAY, self.target)
+        tickers = self.src / "data" / "processed" / "tickers.parquet"
+        tickers.unlink(missing_ok=True)   # 샘플 생성기가 만들 수 있어 없는 상태를 직접 만든다
+        with redirect_stderr(StringIO()) as err:
+            pd_.publish(DAY, self.target)
+        self.assertIn("tickers.parquet", err.getvalue())
         self.assertNotIn("data/processed/tickers.parquet", self.deployed())   # 없으면 건너뛴다
-        (self.src / "data" / "processed" / "tickers.parquet").write_bytes(b"tickers")
+        tickers.write_bytes(b"tickers")
         pd_.publish(DAY, self.target)
         self.assertIn("data/processed/tickers.parquet", self.deployed())
 
@@ -114,6 +120,13 @@ class PublishTest(unittest.TestCase):
         bad = pd.read_parquet(path).drop(columns="close")
         bad.to_parquet(path, index=False)
         with self.assertRaisesRegex(pd_.PublishError, "공용 스키마"):
+            pd_.publish(DAY, self.target)
+
+    def test_empty_index_stops_with_publish_error(self):
+        import pandas as pd
+        path = self.src / "data" / "processed" / "index.parquet"
+        pd.read_parquet(path).iloc[:0].to_parquet(path, index=False)
+        with self.assertRaisesRegex(pd_.PublishError, "비어 있다"):
             pd_.publish(DAY, self.target)
 
     def test_streamlit_theme_goes_but_secrets_do_not(self):

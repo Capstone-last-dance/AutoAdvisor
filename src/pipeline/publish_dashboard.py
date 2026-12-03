@@ -86,7 +86,10 @@ def publish(date: str, target: Path, push: bool = True) -> str:
     dest.parent.mkdir(parents=True, exist_ok=True)
     index.to_parquet(dest, index=False)
     # 종목명 표시용 (KRX 공개 정보). 없으면 대시보드는 종목코드만 보인다
-    _copy_file(io.ROOT / "data" / "processed" / "tickers.parquet", target, required=False)
+    tickers = io.ROOT / "data" / "processed" / "tickers.parquet"
+    if not tickers.is_file():
+        print("안내: data/processed/tickers.parquet가 없어 대시보드에 종목코드만 보인다", file=sys.stderr)
+    _copy_file(tickers, target, required=False)
     final = io.ROOT / "reports" / "final"
     for name in io.list_final_reports():
         _copy_file(final / name, target, required=True)
@@ -134,6 +137,8 @@ def _index_until(date: str) -> pd.DataFrame:
         raise PublishError("data/processed/index.parquet가 없다") from None
     except io.SchemaError as exc:
         raise PublishError(f"index가 공용 스키마에 맞지 않는다 ({exc})") from None
+    if index.empty:
+        raise PublishError("index가 비어 있다")
     day = pd.Timestamp(date)
     if not ((index["date"] == day) & (index["index_code"] == "KOSPI200")).any():
         last = index["date"].max()
