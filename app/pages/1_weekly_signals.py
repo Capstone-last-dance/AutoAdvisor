@@ -32,7 +32,7 @@ else:
             ("진입 후보", "보류" if candidates is None else len(candidates), "" if candidates is None else "종목",
              "경보·쿨다운 제외 후 순위 상위", "green"),
             ("모델 포트폴리오 현금", "-" if stocks is None else f"{1 - stocks['target_weight'].sum():.0%}", "",
-             "-" if stocks is None else f"보유 {len(stocks)}종목 · E_t {positions['exposure'].iloc[0]:.2f}", "violet"),
+             "-" if stocks is None else f"보유 {len(stocks)}종목 · 노출 상한 {positions['exposure'].iloc[0]:.0%}", "violet"),
         ])
 
         ui.section("진입 금지 경보", "20거래일 내 지수 대비 −15%p 이상 급락할 확률이 높은 종목",
@@ -71,8 +71,10 @@ else:
         stocks = positions[positions["ticker"] != "CASH"].sort_values("target_weight", ascending=False)
         col1, col2, col3 = st.columns(3)
         col1.metric("현금 비중", f"{1 - stocks['target_weight'].sum():.1%}")
-        col2.metric("E_t", f"{positions['exposure'].iloc[0]:.2f}")
-        col3.metric("regime_mc", int(positions["regime_mc"].iloc[0]))
+        col2.metric("시장 노출 상한(주식 최대 비중)", f"{positions['exposure'].iloc[0]:.0%}",   # E_t
+                    help="E_t. 이번 주 주식에 둘 수 있는 최대 비중")
+        col3.metric("모멘텀 붕괴 국면", "예" if int(positions["regime_mc"].iloc[0]) else "아니오",   # regime_mc
+                    help="regime_mc 값이 1이면 예, 0이면 아니오")
         st.dataframe(pd.DataFrame({
             "종목": ui.ticker_labels(stocks["ticker"], names),
             "목표 비중": stocks["target_weight"],
