@@ -522,7 +522,7 @@ python -m src.pipeline.forward_outcome --date YYYY-MM-DD             # forward_l
 - 접근 정책은 `configs/prereg.yaml`의 `holdout_signal_range`·`holdout_open_date`로 만든다. 비중이 있는 기록은 C 엔진으로 기록된 비중을 재생하고 PM M9 `engine_alerts`를 적용한다.
 - 사후 열 4개(`mean_er_top20`, `mean_er_flagged`, `portfolio_return`, `bm_return`)만 채우고 원래 신호·커밋 해시는 그대로 둔다. 값이 없으면 빈칸으로 두고 0으로 채우지 않는다. 결측 건수는 실행 로그에만 남긴다. 이미 채운 행은 다시 쓰지 않는다.
 - `data/processed`가 라벨 확정일까지 갱신돼 있어야 한다(주간 실행 1단계 뒤). 11/06은 라벨 확정일 12/7이라 12/12(토) 12/11 주간 실행 뒤에 돌리고, 비중 없는 주라 ER 평균 두 개만 채워진다. 바뀐 `forward_log.csv`는 PR로 main에 올린다.
-- 비중이 있는 기록의 `bm_return`은 코스피 종합 기준으로 바뀐다(C PR #100).
+- 비중이 있는 기록의 `bm_return`은 코스피 종합 수익이다 (DEC-39, C PR #100). A 파일 `files/A_files/A_kospi_plain_*/index_kospi_plain_*.parquet` 중 이름이 가장 늦은 것을 C `benchmark_close`로 넘기고, `--kospi PATH`로 바꿀 수 있다. 파일이 라벨 확정일까지 있어야 한다. 비중 없는 기록은 이 파일이 필요 없다.
 
 #### 일간 경보
 

@@ -81,6 +81,70 @@ class RunTest(unittest.TestCase):
         self.assertEqual(fo.main(["--date", "2026-13-01"]), 1)
 
 
+class KospiBenchmarkTest(unittest.TestCase):
+    """비중 있는 주의 bm_return은 코스피 종합 수익이다 (C PR #100, #107 C 리뷰)."""
+
+    def setUp(self):
+        from tests.test_forward_outcomes import POLICY, fixture
+        self.tmp = Path(tempfile.mkdtemp())
+        self._root, io.ROOT = io.ROOT, self.tmp
+        self.policy = POLICY
+        self.d, self.engine, self.signals, self.labels, self.record, self.log = fixture()
+        # 엔진의 코스피 200은 100→110 (+10%), 코스피 종합은 200→230 (+15%)
+        self.kospi = self.write_kospi("20261130", {self.d[1]: 200.0, self.d[21]: 230.0})
+
+    def tearDown(self):
+        io.ROOT = self._root
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def write_kospi(self, stamp, closes, code="KOSPI"):
+        days = pd.to_datetime(self.d)
+        close = pd.Series(100.0, index=days)
+        for day, value in closes.items():
+            close.loc[pd.Timestamp(day)] = value
+        path = self.tmp / "files" / "A_files" / f"A_kospi_plain_{stamp}" / f"index_kospi_plain_{stamp}.parquet"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame({"date": days, "index_code": code, "close": close.to_numpy()}).to_parquet(path, index=False)
+        return path
+
+    def evaluate(self, record=None, kospi=None):
+        return fo.evaluate(engine=self.engine, record=record or self.record, signals=self.signals,
+                           labels=self.labels, forward_log=self.log, targets={self.d[0]: {"000001": 0.5}},
+                           engine_alerts=None, now=pd.Timestamp(f"{self.d[21]} 16:00", tz=fo.KST),
+                           policy=self.policy, horizon=20, kospi=kospi)
+
+    def test_positions_week_bm_return_is_composite(self):
+        result = self.evaluate()
+        self.assertAlmostEqual(result.bm_return, 230.0 / 200.0 - 1)     # 코스피 200(+10%)이 아니다
+        self.assertAlmostEqual(result.portfolio_return, 0.0)
+
+    def test_latest_a_file_is_default_and_path_overrides(self):
+        self.write_kospi("20261127", {self.d[1]: 100.0, self.d[21]: 100.0})   # 이름이 더 이른 파일
+        self.assertAlmostEqual(self.evaluate().bm_return, 0.15)
+        other = self.write_kospi("20261201", {self.d[1]: 100.0, self.d[21]: 105.0})
+        self.assertAlmostEqual(self.evaluate(kospi=self.kospi).bm_return, 0.15)
+        self.assertAlmostEqual(self.evaluate().bm_return, 0.05)          # 기본은 이름이 가장 늦은 파일
+        self.assertTrue(other.exists())
+
+    def test_signal_only_week_needs_no_kospi_file(self):
+        shutil.rmtree(self.tmp / "files")
+        from tests.test_forward_outcomes import fixture
+        *_, record, self.log = fixture(has_positions=0)
+        result = self.evaluate(record=record)
+        self.assertIsNone(result.bm_return)
+
+    def test_missing_or_bad_kospi_file_stops(self):
+        shutil.rmtree(self.tmp / "files")
+        with self.assertRaisesRegex(fo.ForwardOutcomeError, "코스피 종합 파일이 없다"):
+            self.evaluate()
+        bad = self.write_kospi("20261130", {})
+        frame = pd.read_parquet(bad)
+        frame.loc[0, "index_code"] = "KOSPI200"
+        frame.to_parquet(bad, index=False)
+        with self.assertRaisesRegex(fo.ForwardOutcomeError, "한 종류"):
+            self.evaluate()
+
+
 class HelpersTest(unittest.TestCase):
     def test_access_policy_from_prereg(self):
         cfg = {"splits": {"holdout_signal_range": ["2026-01-02", "2026-10-30"], "holdout_open_date": "2026-12-01"}}

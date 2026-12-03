@@ -1,6 +1,6 @@
 """forward test 사후 성과 기록 (명세서 6.8절 사후 기록, 작업 D-04). D 소유.
 
-    python -m src.pipeline.forward_outcome --date YYYY-MM-DD [--dry-run]
+    python -m src.pipeline.forward_outcome --date YYYY-MM-DD [--dry-run] [--kospi PATH]
 
 신호일 t의 라벨 확정일(t+1+20거래일) 장 마감이 지나면, 기록 당시 신호·비중을 바꾸지 않고 C의 사후 성과 함수
 (src.backtest.forward_outcomes.evaluate_forward_record)로 사후 열을 계산해 forward_log.csv의 그 행에 채운다.
@@ -10,6 +10,9 @@
 - 라벨은 C build_labels를 그 신호일 하나에 대해 메모리에서 계산한다. 공용 labels.parquet는 고치지 않는다 (C 11/30).
 - 접근 정책은 configs/prereg.yaml의 holdout_signal_range·holdout_open_date로 만든다 (c11_report.check_open과 같다).
 - 비중이 있는 기록은 같은 C 엔진으로 기록된 비중을 재생하고, PM M9 engine_alerts로 쿨다운·청산을 적용한다.
+  bm_return은 코스피 종합 기준이다 (DEC-39, C PR #100). A의 코스피 종합 일별 종가 파일을 benchmark_close로 넘긴다.
+  기본은 files/A_files/A_kospi_plain_*/index_kospi_plain_*.parquet 중 이름이 가장 늦은 것이고 --kospi로 바꿀 수 있다.
+  비중 없는 기록(11/06 등)은 bm_return이 빈칸이라 이 파일이 필요 없다.
 - forward_log에는 스키마의 사후 열(mean_er_top20, mean_er_flagged, portfolio_return, bm_return)만 채운다. 원래 신호·
   커밋 해시는 그대로 둔다. 값이 없으면(결측이 있거나 비중 없는 주) 빈칸으로 두고 0으로 채우지 않는다.
   결측 건수(missing_top20·missing_flagged)는 실행 로그에만 남긴다 (C 11/30).
@@ -25,6 +28,8 @@ import math
 import sys
 from collections.abc import Sequence
 from datetime import date
+from functools import partial
+from pathlib import Path
 
 import pandas as pd
 
@@ -33,6 +38,7 @@ from src.pipeline import forward_test
 
 KST = "Asia/Seoul"
 OUTCOME_COLUMNS = ("mean_er_top20", "mean_er_flagged", "portfolio_return", "bm_return")
+KOSPI_GLOB = "A_kospi_plain_*/index_kospi_plain_*.parquet"   # A 코스피 종합 (src/portfolio/t7nw_report.py와 같다)
 log = logging.getLogger("forward_outcome")
 
 
@@ -51,6 +57,39 @@ def _day(text: str) -> str:
     return (pd.Timestamp(text) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
 
 
+def kospi_close(path: Path | None = None) -> pd.Series:
+    """코스피 종합 일별 종가 {날짜: 종가}. path가 없으면 files/A_files에서 이름이 가장 늦은 A 파일을 쓴다."""
+    if path is None:
+        found = sorted((io.ROOT / "files" / "A_files").glob(KOSPI_GLOB))
+        if not found:
+            raise ForwardOutcomeError(f"코스피 종합 파일이 없다 (files/A_files/{KOSPI_GLOB}). --kospi로 지정한다")
+        path = found[-1]
+    frame = pd.read_parquet(path)
+    if {"date", "close"} - set(frame):
+        raise ForwardOutcomeError(f"코스피 종합 파일에 date·close 열이 없다: {Path(path).name}")
+    if "index_code" in frame and frame["index_code"].nunique() != 1:
+        raise ForwardOutcomeError("코스피 종합 파일에는 지수 한 종류만 있어야 한다")
+    close = pd.Series(pd.to_numeric(frame["close"], errors="coerce").to_numpy(dtype=float),
+                      index=pd.DatetimeIndex(pd.to_datetime(frame["date"])))
+    if close.index.has_duplicates:
+        raise ForwardOutcomeError("코스피 종합 날짜가 중복됐다")
+    log.info("코스피 종합: %s (%s ~ %s)", Path(path).name, f"{close.index.min():%Y-%m-%d}",
+             f"{close.index.max():%Y-%m-%d}")
+    return close.sort_index()
+
+
+def evaluate(*, engine, record: dict, signals, labels, forward_log, targets, engine_alerts, now: pd.Timestamp,
+             policy, horizon: int, kospi: Path | None = None):
+    """C evaluate_forward_record 호출. 비중이 있는 기록만 코스피 종합 종가를 읽어 benchmark_close로 넘긴다."""
+    from src.backtest.forward_outcomes import evaluate_forward_record
+    benchmark = kospi_close(kospi) if int(record["has_positions"]) else None
+    return evaluate_forward_record(
+        engine=engine, record=record, signals=signals, labels=labels, forward_log=forward_log,
+        recorded_targets=targets, engine_alerts=engine_alerts, run_at=now.to_pydatetime(), policy=policy,
+        benchmark_close=benchmark, horizon=horizon,
+    )
+
+
 def recorded_targets(end_date: str) -> dict[str, dict[str, float]]:
     """라벨 종료일까지의 정식 기록 비중 {신호일: {종목: 비중}} (CASH 행은 엔진이 나머지로 둔다)."""
     out = {}
@@ -60,9 +99,8 @@ def recorded_targets(end_date: str) -> dict[str, dict[str, float]]:
     return out
 
 
-def compute(t: str, forward_log: pd.DataFrame, now: pd.Timestamp):
+def compute(t: str, forward_log: pd.DataFrame, now: pd.Timestamp, kospi: Path | None = None):
     """C 함수로 사후 성과를 계산한다. ForwardOutcome을 돌려준다."""
-    from src.backtest.forward_outcomes import evaluate_forward_record
     from src.backtest.labels import LabelRules, build_labels
     from src.portfolio.engine_adapter import build_engine, engine_inputs
     from src.portfolio.params import load_prereg
@@ -96,16 +134,18 @@ def compute(t: str, forward_log: pd.DataFrame, now: pd.Timestamp):
         engine_alerts = m9.engine_alerts
     engine = build_engine(engine_inputs(tables["prices"], tables["status"], index, tables["delisted"],
                                         tables["delisted_reused"]), cfg)
-    return evaluate_forward_record(
+    return evaluate(
         engine=engine, record=row.to_dict(), signals=signals, labels=labels, forward_log=forward_log,
-        recorded_targets=targets, engine_alerts=engine_alerts, run_at=now.to_pydatetime(), policy=policy,
-        horizon=int(rules["main_horizon_days"]),
+        targets=targets, engine_alerts=engine_alerts, now=now, policy=policy,
+        horizon=int(rules["main_horizon_days"]), kospi=kospi,
     )
 
 
-def run(t: str, now: pd.Timestamp | None = None, write: bool = True, compute_fn=compute) -> dict:
+def run(t: str, now: pd.Timestamp | None = None, write: bool = True, compute_fn=None,
+        kospi: Path | None = None) -> dict:
     """신호일 t의 사후 열을 계산해 forward_log.csv에 채운다. 채운 값을 돌려준다."""
     io._check_date_arg(t)
+    compute_fn = compute_fn or partial(compute, kospi=kospi)
     now = now or pd.Timestamp.now(tz=KST)
     forward_log = io.read_table("forward_log")
     rows = forward_log.loc[forward_log["signal_date"] == pd.Timestamp(t)]
@@ -134,10 +174,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="forward test 사후 성과 기록 (6.8절)")
     parser.add_argument("--date", required=True, help="정식 기록 신호일 YYYY-MM-DD")
     parser.add_argument("--dry-run", action="store_true", help="계산만 하고 forward_log.csv는 바꾸지 않는다")
+    parser.add_argument("--kospi", type=Path, help="코스피 종합 일별 종가 parquet (기본: files/A_files의 최신 A 파일)")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     try:
-        values = run(args.date, write=not args.dry_run)
+        values = run(args.date, write=not args.dry_run, kospi=args.kospi)
     except (ForwardOutcomeError, ValueError, FileNotFoundError) as exc:
         print(f"오류: {exc}", file=sys.stderr)
         return 1
