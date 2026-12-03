@@ -35,6 +35,7 @@ def evaluate_forward_record(
     engine_alerts: Callable[[str, str], tuple[Mapping[str, frozenset[str]], Mapping[str, frozenset[str]]]] | None = None,
     run_at: datetime,
     policy: DataAccessPolicy,
+    benchmark_close: pd.Series | None = None,
     allow_holdout: bool = False,
     horizon: int = 20,
 ) -> ForwardOutcome:
@@ -114,6 +115,8 @@ def evaluate_forward_record(
         raise ValueError("has_positions는 0/1이어야 합니다")
     if record["has_positions"] == 0:
         return ForwardOutcome(mean_top20, mean_flagged, None, None, missing_top20, missing_flagged)
+    if benchmark_close is None:
+        raise ValueError("forward 포트폴리오 성과에는 코스피 종합 종가가 필요합니다")
 
     # t+21 종가의 NAV는 그날 새 신호의 체결 *직전* 값이다. 종료일에
     # 체결될 목표(전 신호일 기록)는 사후 수익에 포함하지 않는다.
@@ -144,7 +147,16 @@ def evaluate_forward_record(
     if nav_start is None or nav_end is None or nav_start <= 0:
         raise ValueError("평가 기간의 실제 NAV를 재생하지 못했습니다")
     first_i = signal_i + 1
+    close = benchmark_close.copy()
+    close.index = pd.DatetimeIndex(pd.to_datetime(close.index))
+    if close.index.has_duplicates:
+        raise ValueError("코스피 종합 날짜가 중복됐습니다")
+    start_value = close.reindex([pd.Timestamp(engine.days[first_i])]).iloc[0]
+    end_value = close.reindex([pd.Timestamp(end_date)]).iloc[0]
+    if pd.isna(start_value) or pd.isna(end_value) or start_value <= 0 or end_value <= 0:
+        raise ValueError("forward 평가 양끝의 코스피 종합 종가가 필요합니다")
+    bm_return = float(end_value / start_value - 1.0)
     return ForwardOutcome(
         mean_top20, mean_flagged, nav_end / nav_start - 1.0,
-        float(engine.bm[end_i] / engine.bm[first_i] - 1.0), missing_top20, missing_flagged,
+        bm_return, missing_top20, missing_flagged,
     )

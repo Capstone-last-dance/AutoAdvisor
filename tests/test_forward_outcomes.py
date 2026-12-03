@@ -52,12 +52,30 @@ def test_forward_outcome_replays_recorded_positions_and_requires_evaluated_recor
     d, engine, signals, labels, record, log = fixture()
     run_at = pd.Timestamp(f"{d[21]} 16:00:00", tz="Asia/Seoul")
     kwargs = dict(engine=engine, record=record, signals=signals, labels=labels,
-                  forward_log=log, policy=POLICY, run_at=run_at)
+                  forward_log=log, policy=POLICY, run_at=run_at,
+                  benchmark_close=pd.Series(engine.bm, index=pd.to_datetime(d)))
     result = evaluate_forward_record(**kwargs, recorded_targets={d[0]: {"000001": 0.5}})
     assert result.portfolio_return == pytest.approx(0.0)
     assert result.bm_return == pytest.approx(0.1)
     with pytest.raises(ValueError, match="positions 기록"):
         evaluate_forward_record(**kwargs, recorded_targets={})
+    with pytest.raises(ValueError, match="코스피 종합 종가"):
+        evaluate_forward_record(**{**kwargs, "benchmark_close": None},
+                                recorded_targets={d[0]: {"000001": 0.5}})
+
+
+def test_forward_benchmark_can_use_composite_without_changing_recorded_positions():
+    d, engine, signals, labels, record, log = fixture()
+    composite = pd.Series(100.0, index=pd.to_datetime(d))
+    composite.loc[d[21]] = 120.0
+    result = evaluate_forward_record(
+        engine=engine, record=record, signals=signals, labels=labels,
+        forward_log=log, recorded_targets={d[0]: {"000001": 0.5}},
+        benchmark_close=composite, policy=POLICY,
+        run_at=pd.Timestamp(f"{d[21]} 16:00:00", tz="Asia/Seoul"),
+    )
+    assert result.portfolio_return == pytest.approx(0.0)
+    assert result.bm_return == pytest.approx(0.2)
 
 
 def test_end_date_rebalance_cost_is_excluded_from_forward_return():
@@ -72,7 +90,8 @@ def test_end_date_rebalance_cost_is_excluded_from_forward_return():
     outcome = evaluate_forward_record(
         engine=engine, record=record, signals=signals, labels=labels,
         forward_log=log, recorded_targets={d[0]: {"000001": 0.5}, d[20]: {"000001": 1.0}},
-        policy=POLICY, run_at=pd.Timestamp(f"{d[21]} 16:00:00", tz="Asia/Seoul"),
+        policy=POLICY, benchmark_close=bm,
+        run_at=pd.Timestamp(f"{d[21]} 16:00:00", tz="Asia/Seoul"),
     )
     assert outcome.portfolio_return == pytest.approx(-0.005)
 
@@ -85,7 +104,8 @@ def test_uncommitted_intermediate_week_keeps_previous_holdings():
     outcome = evaluate_forward_record(
         engine=engine, record=record, signals=signals, labels=labels,
         forward_log=log, recorded_targets={d[0]: {"000001": 0.5}},
-        policy=POLICY, run_at=pd.Timestamp(f"{d[21]} 16:00:00", tz="Asia/Seoul"),
+        policy=POLICY, benchmark_close=pd.Series(engine.bm, index=pd.to_datetime(d)),
+        run_at=pd.Timestamp(f"{d[21]} 16:00:00", tz="Asia/Seoul"),
     )
     assert outcome.portfolio_return == pytest.approx(0.0)
 
@@ -103,7 +123,8 @@ def test_forward_outcome_uses_m9_schedule_without_mutating_base_engine():
 
     kwargs = dict(engine=engine, record=record, signals=signals, labels=labels,
                   forward_log=log, recorded_targets={d[0]: {"000001": 1.0}},
-                  policy=POLICY, run_at=pd.Timestamp(f"{d[21]} 16:00:00", tz="Asia/Seoul"))
+                  policy=POLICY, benchmark_close=pd.Series(engine.bm, index=days),
+                  run_at=pd.Timestamp(f"{d[21]} 16:00:00", tz="Asia/Seoul"))
     without_m9 = evaluate_forward_record(**kwargs)
     with_m9 = evaluate_forward_record(**kwargs, engine_alerts=m9)
     assert without_m9.portfolio_return == pytest.approx(0.2)
