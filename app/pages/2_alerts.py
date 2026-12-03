@@ -5,12 +5,19 @@ import streamlit as st
 
 import dashboard as ui
 
-ui.start_page("주중 경보")
+ui.start_page("주중 경보", "상장폐지 심사·횡령·배임·회생·부도 같은 위험 공시를 매일 확인합니다.")
 
 window = ui.alert_window(20)
 ready = window is not None and window.complete
 alerts, read_all = ui.load_alerts(window.files) if ready else (None, True)
 gap = ui.alert_gap_warning(window, read_all) if ready else None
+if ready:
+    ui.cards([
+        ("최근 20거래일 경보", "미수집" if gap else (0 if alerts is None else len(alerts)), "" if gap else "건",
+         f"경보 기준일 {window.base}", "amber"),
+        ("경보 종목", "-" if alerts is None else alerts["ticker"].nunique(), "종목", "20거래일 신규 진입 금지(쿨다운)", "red"),
+        ("확인 유형", len(ui.trigger_names()), "종", "사전등록된 위험 공시 유형", "blue"),
+    ])
 if window is not None:
     st.caption(f"경보 기준일: {window.base} (확정된 거래일 기준)")
     if window.later:
@@ -24,9 +31,10 @@ if ready and alerts is None and not gap:
 elif ready and alerts is not None:
     triggers = ui.trigger_names()
     alerts = alerts.sort_values(["date", "available_at"], ascending=False)
+    ui.section("경보 목록", "최신순", ui.badge("주중 경보", "amber"))
     st.dataframe(pd.DataFrame({
         "날짜": alerts["date"].dt.strftime("%Y-%m-%d"),
-        "종목코드": alerts["ticker"],
+        "종목": ui.ticker_labels(alerts["ticker"], ui.ticker_names()),
         "경보 유형": alerts["trigger_type"].map(lambda t: triggers.get(t, t)),
         "공시명": alerts["report_nm"],
         "접수번호": alerts["rcept_no"],

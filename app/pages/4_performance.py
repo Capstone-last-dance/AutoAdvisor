@@ -33,7 +33,7 @@ def read_final(name: str) -> pd.DataFrame | None:
         return None
 
 
-ui.start_page("성과")
+ui.start_page("성과", "C가 확정한 결과만 보여줍니다. 판정 기준은 2026년 11월 9일 사전등록으로 고정했습니다.")
 
 files = io.list_final_reports()
 if not files:

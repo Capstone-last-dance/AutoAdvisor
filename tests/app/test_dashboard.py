@@ -80,9 +80,8 @@ class SamplePagesTest(RootTest):
         self.assertEqual(len(flagged), 4)
         self.assertEqual(len(candidates), 20)
         self.assertEqual(list(candidates["rank"]), sorted(candidates["rank"]))
-        self.assertTrue(candidates["종목코드"].str.fullmatch(r"\d{6}").all())
         for table in (flagged, candidates, portfolio):
-            self.assertNotIn("종목명", table.columns)
+            self.assertTrue(table["종목"].str.fullmatch(r"샘플종목\d{2} \(\d{6}\)").all())   # 종목명 (종목코드)
         self.assertEqual(len(portfolio), 5)
 
     def test_alert_names_use_prereg(self):
@@ -190,7 +189,9 @@ class AlertTimingTest(RootTest):
             io.ROOT = saved
 
     def candidates(self):
-        return self.open(APP / "pages" / "1_weekly_signals.py").dataframe[1].value
+        table = self.open(APP / "pages" / "1_weekly_signals.py").dataframe[1].value
+        table["종목코드"] = table["종목"].str.extract(r"(\d{6})\)?$")[0]   # "종목명 (종목코드)" 또는 코드만
+        return table
 
     def test_old_alert_outside_window_is_ignored(self):
         self.alert("2026-09-01", "2026-09-01 10:00:00")

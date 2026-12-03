@@ -101,6 +101,7 @@ def test_archived_disclosures_calendar_boundaries_and_schema(inputs, client_fact
     assert record["summary"].splitlines() == [
         "최근 20거래일 공시: 주요사항보고 전일 공시 (2026-02-19) [1]",
         f"최근 20거래일 공시: 주요사항보고 검색 창 첫 거래일 공시 ({earliest:%Y-%m-%d}) [2]",
+        "최근 20거래일 뉴스: 수집되지 않은 기간입니다.",   # 뉴스 런이 없다
     ]
     assert record["sources"] == [
         {
@@ -143,7 +144,7 @@ def test_availability_is_strict_and_summary_has_at_most_three_citations(inputs, 
     assert [source["id"] for source in record["sources"]] == ["1", "2", "3"]
     assert record["sources"][0]["timestamp"] == "2026-02-20T15:29:59+09:00"
     assert record["sources"][2]["title"] == "주식매수선택권"
-    assert record["summary"].splitlines()[-1] == "최근 20거래일 공시: 거래소공시 주식…선택권 (2026-02-19) [3]"
+    assert record["summary"].splitlines()[2] == "최근 20거래일 공시: 거래소공시 주식…선택권 (2026-02-19) [3]"
 
 
 def test_targets_cooldown_rank_limit_and_alert_window(inputs, client_factory):
@@ -181,7 +182,8 @@ def test_targets_cooldown_rank_limit_and_alert_window(inputs, client_factory):
         ticker(990004): "alert",
     }
     assert len(records) == 23
-    assert all(row["summary"] == "최근 20거래일 공시: 조회된 근거가 없습니다." for row in records)
+    assert all(row["summary"] == "최근 20거래일 공시: 조회된 근거가 없습니다.\n최근 20거래일 뉴스: 수집되지 않은 기간입니다."
+               for row in records)
     assert all(row["sources"] == [] for row in records)
 
     # 같은 available_at의 경보가 기록 마감 정각과 직후에 추가돼도 과거 근거는 같다.

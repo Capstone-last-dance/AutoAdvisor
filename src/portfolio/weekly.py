@@ -2,6 +2,8 @@
 
 - m4_step(ctx): 신호일 t의 원시 목표 비중 w_raw(종목코드 → 비중 Series)를 ctx.memory["w_raw"]에 넣는다.
 - m8_step(ctx): w_raw를 M8에 넣고 positions/{t}.parquet을 ctx.write_table로 쓴다.
+- 2026-12-04 신호일부터는 B forward 모델 nw_cap이 공식 비중을 만든다 (src/portfolio/t7nw.py, 사용자 11/30 결정,
+  PM 승인 대기). 두 단계 함수는 그 날부터 t7nw.m4_step·m8_step을 부른다. 아래 규칙은 그 전 신호일(사전등록 전략)의 것이다.
 
 규칙 (docs/design_B.md 5.4절)
 - splits.forward_test.positions_from(2026-11-20) 전 신호일에는 positions를 쓰지 않는다 (6.8절, D-04가 거부한다).
@@ -157,8 +159,19 @@ def risk_layer_positions(
 # ---------------------------------------------------------------------------
 
 
+def _forward_model(date: str):
+    """date의 공식 비중을 만드는 B forward 모델 모듈. 2026-12-04부터 nw_cap(t7nw), 그 전이면 None (사전등록 버퍼 규칙)."""
+    from src.portfolio import t7nw  # t7nw가 이 모듈을 불러오므로 여기서 불러온다
+
+    return t7nw if t7nw.uses(date) else None
+
+
 def m4_step(ctx) -> None:
     """5.2절 4단계. ctx.memory["w_raw"]에 원시 목표 비중을 넣는다."""
+    model = _forward_model(ctx.date)
+    if model is not None:
+        model.m4_step(ctx)
+        return
     cfg, buffer, _ = _load_params()
     t, start = ctx.date, _positions_from(cfg)
     ctx.memory["w_raw"] = pd.Series(dtype="float64")
@@ -188,6 +201,10 @@ def m4_step(ctx) -> None:
 
 def m8_step(ctx) -> None:
     """5.2절 5단계. 4단계 w_raw에 M8을 적용해 positions/{t}.parquet을 쓴다."""
+    model = _forward_model(ctx.date)
+    if model is not None:
+        model.m8_step(ctx)
+        return
     cfg, _, risk = _load_params()
     t = ctx.date
     if pd.Timestamp(t) < _positions_from(cfg):

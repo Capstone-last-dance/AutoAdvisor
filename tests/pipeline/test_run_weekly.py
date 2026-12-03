@@ -154,9 +154,21 @@ class RehearsalTest(TempRootTest):
             rw.main(["--date", DAY, "--late", "PM 승인"])
 
     def test_late_reaches_record(self):
-        with mock.patch.object(rw.forward_test, "record", return_value="h") as record:
-            rw.forward_test_commit(rw.StepContext(date=DAY, source_commit="abc", late="PM 승인"))
+        ctx = rw.StepContext(date=DAY, source_commit="abc", late="PM 승인")
+        with mock.patch.object(rw.forward_test, "record", return_value="h") as record, \
+                self.assertLogs(ctx.log, level="INFO") as logs:
+            rw.forward_test_commit(ctx)
         self.assertEqual(record.call_args.kwargs["late"], "PM 승인")
+        text = "\n".join(logs.output)
+        self.assertIn("마감 후 기록(ft-late-20261106 태그)", text)
+        self.assertNotIn("forward_log.csv에 기록하고", text)               # 마감 후 기록은 forward_log에 적지 않는다
+
+    def test_on_time_log_mentions_forward_log(self):
+        ctx = rw.StepContext(date=DAY, source_commit="abc")
+        with mock.patch.object(rw.forward_test, "record", return_value="h"), \
+                self.assertLogs(ctx.log, level="INFO") as logs:
+            rw.forward_test_commit(ctx)
+        self.assertIn("forward_log.csv에 기록하고 push했다", "\n".join(logs.output))
 
     def test_cli_rejects_source_commit_with_rehearsal(self):
         with self.assertRaises(SystemExit):
@@ -183,6 +195,16 @@ class ForwardCommitMemoTest(unittest.TestCase):
                          "- M9 쿨다운 없이 계산 (PM 11/9 결정)\n"
                          "- M9 체결 지도 없이 계산 (PM 11/9 결정)\n"
                          "- 그 밖의 이탈")
+
+    def test_nw_cap_fallback_has_fixed_reason(self):
+        note = (f"{DAY}: nw_cap E_RL 없이 계산했다 (E = E_M8, RlInputUnavailable: C:\\Users\\some one\\fred). "
+                "RL 입력(FRED·정책·고정 파일) 문제. DEC-39 대체 규칙, deviation log에 남긴다")
+        with mock.patch.object(rw.forward_test, "record", return_value="h") as record:
+            rw.forward_test_commit(self.ctx(deviations=[note]))
+        memo = record.call_args.kwargs["memo"]
+        self.assertIn("- nw_cap E_RL 없이 E = E_M8로 계산 (DEC-39 대체 규칙)", memo)
+        self.assertNotIn("some one", memo)
+        self.assertNotIn("그 밖의 이탈", memo)
 
     def test_details_stay_in_local_log(self):
         ctx = self.ctx(deviations=self.NOTES)

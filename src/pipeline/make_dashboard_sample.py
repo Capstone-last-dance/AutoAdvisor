@@ -56,6 +56,15 @@ def _write_all() -> None:
         "close": np.full(len(days), 400.0),
     }))
 
+    io.write_table("tickers", pd.DataFrame({   # 대시보드 "종목명 (종목코드)" 확인용 가짜 이름
+        "ticker": TICKERS,
+        "name": [f"샘플종목{i + 1:02d}" for i in range(n)],
+        "market": ["KOSPI"] * n,
+        "listing_date": [pd.Timestamp("2010-01-04")] * n,
+        "delisting_date": pd.Series([pd.NaT] * n, dtype="datetime64[ns]"),
+        "security_type": ["common"] * n,
+    }))
+
     for shift, date in enumerate(SIGNAL_DATES):
         day = pd.Timestamp(date)
         order = np.roll(np.arange(n), shift * 3)
