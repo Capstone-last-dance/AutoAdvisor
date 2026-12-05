@@ -105,6 +105,25 @@ class SamplePagesTest(RootTest):
         self.assertFalse(at.exception)
         self.assertIn(f"최신 신호일: {new}", self.captions(at))
 
+    def test_portfolio_builder_follows_signal_date(self):
+        page = APP / "pages" / "1_weekly_signals.py"
+        html = lambda at: " ".join(m.value for m in at.markdown)
+        self.assertIn("버퍼 규칙과 리스크 레이어", html(self.open(page)))   # 샘플 11/13: 버퍼 규칙
+        saved, io.ROOT = io.ROOT, self.tmp
+        new = "2026-12-04"
+        df = sample("signals"); df["date"] = pd.Timestamp(new)
+        io.write_table("signals", df, date=new)
+        io.ROOT = saved
+        self.assertIn("nw_cap 규칙과 리스크 레이어", html(self.open(page)))
+
+    def test_nw_cap_start_matches_b_module(self):
+        import re
+        text = (APP / "pages" / "1_weekly_signals.py").read_text(encoding="utf-8")
+        page = re.search(r'NW_CAP_START = "([\d-]+)"', text).group(1)
+        b = re.search(r'^START = pd\.Timestamp\("([\d-]+)"\)',
+                      (ui.REPO_ROOT / "src" / "portfolio" / "t7nw.py").read_text(encoding="utf-8"), re.M).group(1)
+        self.assertEqual(page, b)
+
 
 class EmptyPagesTest(RootTest):
     def test_all_pages_open_without_data(self):

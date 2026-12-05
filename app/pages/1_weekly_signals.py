@@ -11,6 +11,7 @@ PROB = st.column_config.ProgressColumn("급락 확률", min_value=0.0, max_value
 SCORE = st.column_config.ProgressColumn("순위 점수", min_value=0.0, max_value=1.0, format="%.3f", color="green")
 WEIGHT = st.column_config.ProgressColumn("목표 비중", min_value=0.0, max_value=0.2, format="percent", color="blue")
 CODE = st.column_config.TextColumn("종목")   # "종목명 (종목코드)"
+NW_CAP_START = "2026-12-04"   # 공식 비중을 nw_cap으로 만드는 첫 신호일 (src/portfolio/t7nw.py START와 같다)
 
 if latest is None:
     st.info("아직 신호 파일이 없습니다.")
@@ -64,7 +65,8 @@ else:
             }), hide_index=True,
                 column_config={"rank": st.column_config.NumberColumn("순위"), "종목": CODE, "rank_score": SCORE})
 
-    ui.section("모델 포트폴리오", "버퍼 규칙과 리스크 레이어를 거친 목표 비중", ui.badge("정보 제공용", "blue"))
+    builder = "nw_cap 규칙" if latest >= NW_CAP_START else "버퍼 규칙"
+    ui.section("모델 포트폴리오", f"{builder}과 리스크 레이어를 거친 목표 비중", ui.badge("정보 제공용", "blue"))
     if positions is None or positions.empty:
         st.info("이번 신호일의 모델 포트폴리오는 아직 없습니다.")
     else:
