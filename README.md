@@ -484,6 +484,31 @@ python -m src.pipeline.forward_test --date YYYY-MM-DD --source-commit <신호를
 - 리허설은 `--no-push`로 커밋·태그까지만 한다. push만 실패하면 안내된 `git push` 명령을 직접 실행한다.
 - 마감 후 기록: 마감이 지난 신호일은 PM이 승인하고 `docs/deviation_log.md`에 그 신호일의 "마감 후 기록" 행이 있을 때만 `--late "<사유>"`로 기록한다 (`run_weekly`에도 같은 옵션). 태그는 `ft-late-YYYYMMDD`로 정식 기록과 구분하고, 커밋 메시지에 마감과 실제 기록 시각을 남긴다. `forward_log.csv`에는 적지 않고 `past_positions` 등 정식 태그 읽기에도 들어가지 않는다. 마감 전에는 쓸 수 없다.
 
+#### 주간 기록 준비 점검
+
+공식 기록 전에 실행 PC에 필요한 것이 다 있는지 한 번에 본다. API를 부르지 않고 파일도 쓰지 않는다.
+
+```bash
+python -m src.pipeline.forward_ready --date YYYY-MM-DD
+```
+
+| 항목 | 보는 것 |
+|---|---|
+| 마감 | 신호일 다음 거래일 09:00 KST까지 남은 시간. 지났으면 ❌, 12시간 안이면 ⚠️ |
+| KRX 원본 | 그 주 평일마다 일별 테이블 4개(`kospi_dd_trd`, `kosdaq_dd_trd`, `stk_bydd_trd`, `ksq_bydd_trd`), 신호일 종목 기본정보 2개 |
+| 최종 모델 | ML 신호 주에는 `models/final` 파일과 `final_sha256.json` 일치 |
+| 경보 파일 | M9 쿨다운에 필요한 날짜(신호일 포함)의 `alerts/{d}.parquet`. 신호일분은 다음 날 08:00 뒤에 만들 수 있다고 알려 준다 |
+| 공시 사전점검 | PM `disclosure_preflight`가 있으면 결과(예: 38/38). 신호일 15:30 전에 확인한다 |
+| OpenDART 키 | `.env`에 키가 있는지 (값은 보지 않는다) |
+
+누락과 일정을 미리 확인하는 **선택 점검**이다. ❌가 있으면 종료 코드 2로 알려 주지만 기록을 막지는 않는다. 주간 운영 순서(12/4부터):
+
+1. 금요일(신호일) 15:30 전: 공시 사전점검 도구(`disclosure_preflight`)가 있으면 결과를 참고한다 (`forward_ready`의 공시 항목).
+2. 토요일 오전: 윤하님 자동 업로드 `A_raw_incremental/openapi`를 `data/raw/2026-11-02/`에 합친다.
+3. 토요일 08:00 뒤: 경보 파일을 신호일까지 만든다 (`run_daily_alerts --from … --to <신호일>`).
+4. 담당자가 `forward_ready` 결과를 확인한 뒤 `forward/YYYYMMDD` 브랜치에서 `run_weekly --source-commit <main 해시>`로 기록한다.
+5. 기록 뒤 `publish_dashboard`로 대시보드를 갱신하고, 경보 파일 PR을 올린다.
+
 #### 일간 경보
 
 달력일 d 하루의 M9 경보를 `alerts/{d}.parquet`에 저장한다 (작업 D-06). 공시 수집·종목 연결·거래일 달력·같은 사건의 기존 이력은 PM M9의 `daily_alerts(d)`가 처리하고, 실행기는 결과를 저장만 한다.
@@ -518,7 +543,7 @@ streamlit run app/Home.py
 페이지는 개요, 이번 주 신호, 주중 경보, 근거, 성과, forward test 여섯 개다. 모든 페이지 상단에 최신 신호일과 파일 생성 시각, 하단에 고지 문구가 나온다.
 
 - 파일은 `src/common/io.py`로만 읽고, 쓰지 않는다. 파일이 바뀌면 새로고침만으로 반영된다.
-- 종목은 종목코드만 표시한다. 종목명은 `tickers` 공개 범위를 확인한 뒤 넣는다 (Q-16).
+- 종목은 "종목명 (종목코드)"로 표시한다. 이름은 `tickers` 표(KRX 공개 정보)에서 읽고, 표가 없거나 이름이 없으면 종목코드만 보인다.
 - 진입 후보는 진입 금지 경보 종목과 쿨다운 종목을 뺀 상위 20종목이다. 경보 파일을 읽지 못하면 후보 계산을 보류한다.
 - 주중 경보는 범위 안 달력일 중 경보 파일이 없는 날이 있거나 읽지 못한 파일이 있으면 "확정 경보 0건" 대신 미수집 경고를 띄운다.
 - 거래일은 `index`(코스피 200 종가가 있는 날)에 확정된 날만 쓴다. 지수 갱신이 늦으면 기준일과 지연을 표시하고, 신호일이 달력보다 뒤면 후보 계산을 보류한다.
@@ -544,6 +569,29 @@ DASHBOARD_DATA_ROOT=_sample streamlit run app/Home.py
 
 PowerShell에서는 `$env:DASHBOARD_DATA_ROOT="_sample"`을 먼저 실행한다. `DASHBOARD_DATA_ROOT`가 `_stub/`이나 그 하위 폴더면 스텁 데이터를 표시하지 않고 거부한다.
 
+#### 근거 요약 채점 (D-11, PM-13)
+
+6.7절 평가: M6 근거 요약에서 무작위 50건을 PM과 D가 따로 채점한다. 충실도 0.90 이상, 신호일 15:30 KST부터의 정보 0건이 기준이다.
+
+```bash
+python -m src.pipeline.rag_score sheet --jsonl evidence/llm/2026-12-04.jsonl --sha256 <PM과 확인한 SHA-256> --scorer D --out rag_D.csv
+python -m src.pipeline.rag_score score rag_D.csv
+python -m src.pipeline.rag_score compare rag_PM.csv rag_D.csv
+```
+
+PM 기준 (11/30·12/1):
+
+| 항목 | 기준 |
+|---|---|
+| 표본 | 12/4 LLM 적용 산출본 `evidence/llm/2026-12-04.jsonl`(`src.rag.summarize` 출력)을 `--jsonl`로 직접 지정하고 seed 20261121로 50건 (기본값). 표본 추출과 SHA-256은 같은 파일로 한다. 12/7까지 PM과 같은 SHA-256을 확인한다(`--sha256`이 다르면 표를 만들지 않는다). 50건 미만이면 확보한 건수를 모두 쓰고 "표본 미달"을 출력한다. 발표에 확보 건수를 적는다 |
+| 충실도 | Y / (Y + P + N). P(일부 뒷받침)는 분모에만 들어간다 |
+| 고정 안내문 | "조회된 근거가 없습니다"(공시)·"조회된 기사가 없습니다"(뉴스) 문장은 **줄 단위로** `excluded = notice`로 표시한다. 표본 건수에 남기되 충실도 분모에서 빼고 따로 센다. 같은 건의 다른 줄(실제 주장)은 그대로 채점한다. 판정 칸은 비워 둔다 |
+| 인용 없는 사실 주장 | N으로 채점한다 (`auto_no_citation`이 도와준다) |
+| 일정 | 12/9까지 각자 채점, 12/10까지 `compare`로 불일치 합의 |
+
+- `sheet`는 문장마다 한 줄인 CSV(엑셀에서 열림)를 만든다. 인용 번호로 출처 제목·시각·링크를 붙이고, 인용이 없거나 없는 번호를 인용한 문장(`auto_no_citation`)과 15:30부터의 출처를 인용한 문장(`auto_after_cutoff`)을 표시한다. 표시는 도움일 뿐이라 채점자가 판정 칸(`supported` Y/P/N, `after_cutoff` Y/N)을 직접 채운다.
+- `score`는 표본 건수, 고정 안내문 건수, 충실도, 15:30부터의 정보 건수, 통과 여부를 낸다. `compare`는 두 표가 같은 입력(`input_sha256`)이고 줄마다 문장·출처·제외 상태가 같을 때만, 판정이 다른 문장을 뽑는다(합의할 목록). 다르면 비교하지 않고 멈춘다. 채점 결과는 서로 보지 않고 각자 채운 뒤 비교한다.
+
 #### 대시보드 배포
 
 일간·주간 실행은 담당자가 수동으로 하고, 공식 주간 기록(forward test)이 성공한 뒤 배포 스크립트를 돌린다 (Q-17, D-08). 실행에 쓴 앱 코드와 검증된 신호·비중·경보·공시 근거를 비공개 배포 저장소에 한 커밋으로 올리고, Streamlit Community Cloud가 그 저장소의 `app/Home.py`를 띄운다.
@@ -554,7 +602,7 @@ python -m src.pipeline.publish_dashboard --date YYYY-MM-DD --target ../배포저
 
 - `--target`은 비공개 배포 저장소를 clone한 폴더다. origin이 이 공개 저장소와 같으면 거부한다.
 - 신호일이 `forward_log.csv`에 있고 태그 `ft-YYYYMMDD`가 origin에 게시돼 있어야 한다. 신호·비중은 게시된 태그에서 읽으므로 진단용·리허설 신호는 올라가지 않는다.
-- 올리는 파일은 고정돼 있다: 대시보드가 쓰는 코드(`app/`, `src/`의 일부, `configs/prereg.yaml`), 공식 기록 신호일의 signals·positions·evidence, 신호일까지의 alerts, `forward_log.csv`, `data/processed/index.parquet`, `reports/final/`. 뉴스 원문, `data/raw/`, `.env`는 올리지 않는다.
+- 올리는 파일은 고정돼 있다: 대시보드가 쓰는 코드(`app/`, 테마 `.streamlit/config.toml`(secrets.toml은 Git 밖이라 올라가지 않는다), `src/`의 일부, `configs/prereg.yaml`), 공식 기록 신호일의 signals·positions·evidence, 신호일까지의 alerts, `forward_log.csv`, `data/processed/index.parquet`(신호일까지만 잘라서), `reports/final/`. 뉴스 원문, `data/raw/`, `.env`는 올리지 않는다.
 - 앱 코드에 커밋하지 않은 변경이 있으면 거부한다. 배포 커밋 메시지에 코드 커밋 해시가 남는다.
 - 배포 저장소의 `requirements.txt`는 대시보드에 필요한 패키지(numpy, pandas, pyarrow, streamlit, PyYAML)만 이 저장소와 같은 버전으로 적는다.
 - `--no-push`를 붙이면 배포 저장소에 커밋까지만 한다.

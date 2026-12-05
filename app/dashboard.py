@@ -101,10 +101,10 @@ div[data-testid="stMetricValue"] *{color:#e7eef9 !important;font-weight:800 !imp
 .aa-step span{color:var(--aa-muted);font-size:.82rem}
 .aa-arrow{display:grid;place-items:center;color:#5d7bb3;font-size:1.3rem;font-weight:900}
 .aa-risk{background:var(--aa-panel);border:1px solid var(--aa-line);border-radius:16px;padding:8px 18px}
-.aa-risk .row{display:grid;grid-template-columns:28px 90px 1fr 64px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(34,48,75,.6)}
+.aa-risk .row{display:grid;grid-template-columns:28px minmax(120px,240px) 1fr 64px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(34,48,75,.6)}
 .aa-risk .row:last-child{border-bottom:none}
 .aa-risk .i{color:var(--aa-muted);font-weight:800;font-size:.85rem}
-.aa-risk .c{color:var(--aa-text);font-weight:800;font-variant-numeric:tabular-nums}
+.aa-risk .c{color:var(--aa-text);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .aa-risk .bar{height:9px;border-radius:9px;background:#1b2741;overflow:hidden}
 .aa-risk .bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#ff8a5d,#ff5d6c)}
 .aa-risk .p{color:var(--aa-red);font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
@@ -225,6 +225,24 @@ def trigger_names() -> dict[str, str]:
     with open(REPO / "configs" / "prereg.yaml", encoding="utf-8") as f:
         triggers = yaml.safe_load(f)["events"]["triggers"]
     return {code: rule["name"] for code, rule in triggers.items()}
+
+
+def ticker_names() -> dict[str, str]:
+    """{종목코드: 종목명} (tickers 표, KRX 공개 정보). 파일이 없거나 읽지 못하면 빈 dict라 코드만 보인다."""
+    tickers = read("tickers")
+    if tickers is None or tickers.empty:
+        return {}
+    return {str(t): str(n) for t, n in zip(tickers["ticker"], tickers["name"]) if pd.notna(n) and str(n).strip()}
+
+
+def ticker_label(ticker: str, names: dict[str, str]) -> str:
+    """"종목명 (종목코드)". 이름을 모르면 코드만."""
+    name = names.get(str(ticker))
+    return f"{name} ({ticker})" if name else str(ticker)
+
+
+def ticker_labels(tickers: pd.Series, names: dict[str, str]) -> pd.Series:
+    return tickers.map(lambda t: ticker_label(t, names))
 
 
 @st.cache_data(show_spinner=False)

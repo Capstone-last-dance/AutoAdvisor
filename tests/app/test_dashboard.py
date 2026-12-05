@@ -80,9 +80,8 @@ class SamplePagesTest(RootTest):
         self.assertEqual(len(flagged), 4)
         self.assertEqual(len(candidates), 20)
         self.assertEqual(list(candidates["rank"]), sorted(candidates["rank"]))
-        self.assertTrue(candidates["종목코드"].str.fullmatch(r"\d{6}").all())
         for table in (flagged, candidates, portfolio):
-            self.assertNotIn("종목명", table.columns)
+            self.assertTrue(table["종목"].str.fullmatch(r"샘플종목\d{2} \(\d{6}\)").all())   # 종목명 (종목코드)
         self.assertEqual(len(portfolio), 5)
 
     def test_alert_names_use_prereg(self):
@@ -105,6 +104,25 @@ class SamplePagesTest(RootTest):
         at.run()
         self.assertFalse(at.exception)
         self.assertIn(f"최신 신호일: {new}", self.captions(at))
+
+    def test_portfolio_builder_follows_signal_date(self):
+        page = APP / "pages" / "1_weekly_signals.py"
+        html = lambda at: " ".join(m.value for m in at.markdown)
+        self.assertIn("버퍼 규칙과 리스크 레이어", html(self.open(page)))   # 샘플 11/13: 버퍼 규칙
+        saved, io.ROOT = io.ROOT, self.tmp
+        new = "2026-12-04"
+        df = sample("signals"); df["date"] = pd.Timestamp(new)
+        io.write_table("signals", df, date=new)
+        io.ROOT = saved
+        self.assertIn("nw_cap 규칙과 리스크 레이어", html(self.open(page)))
+
+    def test_nw_cap_start_matches_b_module(self):
+        import re
+        text = (APP / "pages" / "1_weekly_signals.py").read_text(encoding="utf-8")
+        page = re.search(r'NW_CAP_START = "([\d-]+)"', text).group(1)
+        b = re.search(r'^START = pd\.Timestamp\("([\d-]+)"\)',
+                      (ui.REPO_ROOT / "src" / "portfolio" / "t7nw.py").read_text(encoding="utf-8"), re.M).group(1)
+        self.assertEqual(page, b)
 
 
 class EmptyPagesTest(RootTest):
@@ -190,7 +208,9 @@ class AlertTimingTest(RootTest):
             io.ROOT = saved
 
     def candidates(self):
-        return self.open(APP / "pages" / "1_weekly_signals.py").dataframe[1].value
+        table = self.open(APP / "pages" / "1_weekly_signals.py").dataframe[1].value
+        table["종목코드"] = table["종목"].str.extract(r"(\d{6})\)?$")[0]   # "종목명 (종목코드)" 또는 코드만
+        return table
 
     def test_old_alert_outside_window_is_ignored(self):
         self.alert("2026-09-01", "2026-09-01 10:00:00")

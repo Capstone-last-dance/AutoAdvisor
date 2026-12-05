@@ -33,12 +33,13 @@ else:
         first_type.setdefault(rec["ticker"], rec["signal_type"])
     tickers = sorted(first_type, key=lambda t: (ORDER[first_type[t]], t))
     wanted = st.query_params.get("ticker")
-    ticker = st.selectbox("종목코드", tickers, index=tickers.index(wanted) if wanted in tickers else 0,
-                          format_func=lambda t: f"{t} · {SIGNAL_LABELS[first_type[t]]}")
+    names = ui.ticker_names()
+    ticker = st.selectbox("종목", tickers, index=tickers.index(wanted) if wanted in tickers else 0,
+                          format_func=lambda t: f"{ui.ticker_label(t, names)} · {SIGNAL_LABELS[first_type[t]]}")
 
     picked = [rec for rec in shown if rec["ticker"] == ticker]
     tags = "".join(ui.badge(SIGNAL_LABELS[rec["signal_type"]], SIGNAL_COLORS[rec["signal_type"]]) for rec in picked)
-    ui.html(f'<div class="aa-tick"><span class="code">{ui.esc(ticker)}</span>{tags}</div>')
+    ui.html(f'<div class="aa-tick"><span class="code">{ui.esc(ui.ticker_label(ticker, names))}</span>{tags}</div>')
     for rec in picked:
         color = SIGNAL_COLORS[rec["signal_type"]]
         ui.html(f'<div class="aa-quote" style="--accent:var(--aa-{color})">'
