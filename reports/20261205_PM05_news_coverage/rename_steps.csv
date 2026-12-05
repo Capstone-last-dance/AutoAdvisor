@@ -1,0 +1,5 @@
+﻿날짜,단계,대상,반영,근거
+11/5,상호변경 공시 수집 (DART),"303종목, 공시 467건",현재 이름 효력일 전은 결측 (v1~v4),reports/20261105_PM_name_history/name_history_notices.csv
+11/13,공시 없던 의심 종목 확인 (사업보고서·정관),149종목 중 변경 132·변경 없음 17,마지막 변경일 전 결측 (v5),reports/20261113_PM09_rename_suspects/
+11/13,의심 종목 옛 이름 기사 수집 (rename132),121종목 수집,옛 이름 기간 건수로 채움 (v6),reports/20261112_PM09_news/rename132_classification.csv
+11/16,신호일 시점 상호 이력으로 다시 정리 (DEC-35),"옛 이름 수집 159·전 기간 제외 9·해제 6, 옛 이름 기간 228행","covered_from이 신호일 뒤인 행 16,044 → 0 (v7)",reports/20261116_PM09_rename_pit/
