@@ -35,12 +35,20 @@ class SplitTest(unittest.TestCase):
         self.assertEqual(rs.split_sentences(s), ["회사가 유상증자를 결정했다 [1].", "최대주주가 바뀌었다 [2]",
                                                  "감사의견은 적정이다 [3]."])
 
+    def test_bracket_in_title_does_not_split(self):
+        lines = ["최근 20거래일 뉴스: [AI그래픽] 2026 KBO 페어플레이상 수상자 정리 (뉴스핌, 2026-12-03) [4]",
+                 "최근 20거래일 뉴스: 영풍 MBK 매각 [시그널] (서울경제, 2026-12-03) [2]",
+                 "최근 20거래일 공시: 거래소공시 [기재정정]생산중단 (2026-11-24) [1]"]
+        self.assertEqual(rs.split_sentences("\n".join(lines)), lines)
+        self.assertEqual(rs.split_sentences("A를 결정했다 [12] B가 바뀌었다 [3]"), ["A를 결정했다 [12]", "B가 바뀌었다 [3]"])
+
     def test_pm_defaults(self):
         self.assertEqual((rs.DEFAULT_N, rs.DEFAULT_SEED), (50, 20261121))
 
     def test_notice_is_per_sentence(self):
         self.assertTrue(rs.is_notice(NO_DISC))
         self.assertTrue(rs.is_notice(NO_NEWS))
+        self.assertTrue(rs.is_notice("최근 20거래일 뉴스: 수집되지 않은 기간입니다."))   # 뉴스 미수집 (PM 12/5)
         self.assertFalse(rs.is_notice("조회된 근거가 없습니다만 유상증자를 결정했다 [1]"))   # 인용이 있으면 주장이다
 
 

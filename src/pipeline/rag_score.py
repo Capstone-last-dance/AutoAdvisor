@@ -50,7 +50,7 @@ KST = "Asia/Seoul"
 CUTOFF = pd.Timedelta(hours=15, minutes=30)   # 6.7절 검색 범위: t일 15:30 이전 문서
 SUPPORT_MIN = 0.90
 DEFAULT_N, DEFAULT_SEED = 50, 20261121        # PM 11/30
-NOTICE_MARKS = ("조회된 근거가 없습니다", "조회된 기사가 없습니다")   # M6 고정 안내문 (공시·뉴스)
+NOTICE_MARKS = ("조회된 근거가 없습니다", "조회된 기사가 없습니다", "수집되지 않은 기간입니다")   # M6 고정 안내문 (공시·뉴스·뉴스 미수집)
 COLUMNS = ["item", "date", "ticker", "signal_type", "sentence_no", "sentence", "cited", "sources",
            "auto_no_citation", "auto_after_cutoff", "excluded", "supported", "after_cutoff", "note", "scorer",
            "input_sha256"]
@@ -59,10 +59,14 @@ _CITE = re.compile(r"\[(\d+)\]")
 
 
 def split_sentences(summary: str) -> list[str]:
-    """요약을 문장으로 나눈다. 줄바꿈과, 인용 번호나 마침표 뒤의 공백에서 나눈다."""
+    """요약을 문장으로 나눈다. 줄바꿈과, 숫자 인용 번호 [n]이나 마침표 뒤의 공백에서 나눈다.
+
+    제목 속 [AI그래픽]·[기재정정] 같은 괄호 뒤에서는 나누지 않는다 (PM 12/5).
+    """
     out: list[str] = []
     for line in summary.splitlines():
-        parts = re.split(r"(?<=\])\s+(?=\S)|(?<=[.!?])\s+(?=[^\[\s])", line.strip())
+        parts = re.split(r"(?:(?<=\[\d\])|(?<=\[\d\d\])|(?<=\[\d\d\d\]))\s+(?=\S)|(?<=[.!?])\s+(?=[^\[\s])",
+                         line.strip())
         out.extend(p.strip() for p in parts if p.strip())
     return out
 
