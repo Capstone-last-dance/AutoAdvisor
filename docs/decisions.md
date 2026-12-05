@@ -104,7 +104,10 @@
 - PM 입력 지문 (12/1 다시 계산해 아래 값과 같음을 확인):
   - M9 경보 `wf_20261129_PM_m9_2026_v1.parquet`: SHA-256 `f15df0b79f86ec3ef2bc646b3deaaaa8d9b77e7e9cd42b8fb0afec7b56ac849e` (2,827행, 2026년 228행, 11/27까지, 11/29 B 전달)
   - pair32 2026 점수 `wf_20261130_PM_pair32_2026.parquet`: SHA-256 `508359ad57850eda83562e035d85b9fa0d96c04084cbc25d2e440bc5a30f1dde` (11/30 B 전달, B 2026 비교에서 같은 값 확인). 동결 모델 `pair32_fold_2026.json` `a9990a84e3ca2ef7e41e43cf38af6b906f02d9dc7b322f06b2d138f42fe468f7`, 피처 `pair32_features_2026.parquet` `d9c2c2a2e45ac4c4666ee3cb9c29bdd3a5b270129ae08c42653df64f4b65c210`
-- 실행 기록: C 실행의 run_id·실행 시각(KST)·입력 지문·코드 커밋은 `reports/{run_id}/metrics.json`에 남긴다. C-11 실행 뒤 run_id를 여기에 적는다.
+- 실행 기록: C 실행의 run_id·실행 시각(KST)·입력 지문·코드 커밋은 `reports/{run_id}/metrics.json`에 남긴다.
+  - run_id `20261201_C_c11_dec39` ([결과](../reports/20261201_C_c11_dec39/README.md), [PR #96](https://github.com/Capstone-last-dance/AutoAdvisor/pull/96) 12/5 병합): 2026-12-01 16:04:02 KST에 `--allow-holdout`으로 한 번 실행했다. 코드 커밋은 `23293b39cf3b5972a6ab75222ce1586cf50635f9`이다. `git_dirty=true`는 실행 전부터 있던 미추적 C 보고서 폴더와 출력 폴더 때문이다 (결과 README).
+  - 입력 지문: M9 경보 `f15df0b7…`는 위 PM 값과 같다. B `nw_cap` positions `9b1fb162…`·NAV `c97971f0…`는 B [PR #108](https://github.com/Capstone-last-dance/AutoAdvisor/pull/108) `manifest.json`과 같다 (PM 리뷰 12/5).
+  - 결과(첫 체결~11/27 종가): `nw_cap` 누적 +4.49%·CAGR 5.16%·MDD 12.10%. 함께 보고할 값으로 사전등록 전략(y_pre) CAGR 19.51%·MDD 16.60%, 코스피 종합 CAGR 11.86%·MDD 48.46%가 있다 (DEC-39, R-11).
 
 ## PM-04 구현 메모 (DEC-09 합의 대기)
 
