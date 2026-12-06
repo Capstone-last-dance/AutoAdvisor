@@ -49,8 +49,10 @@ else:
         for src in rec["sources"]:
             url = src.get("url")
             when = str(src.get("timestamp") or "")[:10]
-            meta = " · ".join(x for x in ("OpenDART 공시" if src.get("type") == "disclosure" else str(src.get("type", "")),
-                                          f"공개일 {when}" if when else "", f"접수번호 {src.get('id', '')}") if x)
+            kind = src.get("type")
+            label = {"disclosure": "OpenDART 공시", "news": "뉴스"}.get(kind, str(kind or ""))
+            receipt = f"접수번호 {src.get('id', '')}" if kind == "disclosure" else ""   # 접수번호는 공시에만 있다
+            meta = " · ".join(x for x in (label, f"공개일 {when}" if when else "", receipt) if x)
             if isinstance(url, str) and url.startswith(("http://", "https://")):
                 link = f'<a href="{ui.esc(url)}" target="_blank" rel="noopener">원문 보기 ↗</a>'
             else:
@@ -61,6 +63,6 @@ else:
             if not link and url not in (None, ""):
                 st.error("이 출처의 링크 형식이 올바르지 않아 링크를 표시하지 않습니다.")
         if not rec["sources"]:
-            ui.html('<div class="aa-note">최근 20거래일 안에 인용할 공시가 없습니다.</div>')
+            ui.html('<div class="aa-note">최근 20거래일 안에 인용할 공시·뉴스가 없습니다.</div>')
 
 ui.end_page()
