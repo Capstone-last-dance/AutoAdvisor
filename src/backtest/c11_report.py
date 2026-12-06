@@ -143,6 +143,26 @@ def replay_candidate(positions: pd.DataFrame, engine: Any, monthly: pd.Series,
     return report, daily
 
 
+def benchmark_mix(close: pd.Series, monthly: pd.Series, equity_weight: float) -> tuple[pd.Series, list[str]]:
+    """B-09와 같은 일별 고정 비중의 코스피 종합·CD 현금 혼합 NAV."""
+    if not np.isfinite(equity_weight) or not 0 <= equity_weight <= 1:
+        raise ValueError("코스피 혼합 주식 비중은 0~1이어야 합니다")
+    days = pd.DatetimeIndex(pd.to_datetime(close.index)).as_unit("ns")
+    if len(days) < 2 or days.has_duplicates or not days.is_monotonic_increasing:
+        raise ValueError("코스피 종합 날짜는 중복 없는 오름차순이어야 합니다")
+    px = close.to_numpy(dtype=float)
+    if not np.isfinite(px).all() or (px <= 0).any():
+        raise ValueError("코스피 종합 가격은 유한한 양수여야 합니다")
+    rates, filled = _monthly_for_nav(monthly, pd.Series(px, index=days))
+    r_stock = px[1:] / px[:-1] - 1.0
+    r_cash = np.array([(1.0 + float(rates.loc[days[i - 1].to_period("M")])) **
+                       ((days[i] - days[i - 1]).days / 365.0) - 1.0
+                       for i in range(1, len(days))])
+    daily = equity_weight * r_stock + (1.0 - equity_weight) * r_cash
+    nav = pd.Series(np.r_[1.0, np.cumprod(1.0 + daily)], index=days)
+    return nav, filled
+
+
 def write_run_record(out: Path, *, config_path: Path, inputs: Mapping[str, Path],
                      metrics: Mapping[str, Any], daily_nav: Mapping[str, pd.DataFrame],
                      run_at: datetime, allow_holdout: bool) -> None:
