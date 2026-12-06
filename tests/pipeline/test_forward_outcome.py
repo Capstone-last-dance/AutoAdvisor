@@ -141,8 +141,20 @@ class KospiBenchmarkTest(unittest.TestCase):
         frame = pd.read_parquet(bad)
         frame.loc[0, "index_code"] = "KOSPI200"
         frame.to_parquet(bad, index=False)
-        with self.assertRaisesRegex(fo.ForwardOutcomeError, "한 종류"):
+        with self.assertRaisesRegex(fo.ForwardOutcomeError, "index_code가 모두 KOSPI"):
             self.evaluate()
+
+    def test_single_kospi200_file_is_refused(self):
+        """코스피 200만 든 파일을 --kospi로 넘겨도 bm_return에 쓰지 않는다 (#107 C 2차 리뷰)."""
+        k200 = self.write_kospi("20261201", {self.d[1]: 100.0, self.d[21]: 110.0}, code="KOSPI200")
+        with self.assertRaisesRegex(fo.ForwardOutcomeError, r"KOSPI200"):
+            self.evaluate(kospi=k200)
+        with self.assertRaisesRegex(fo.ForwardOutcomeError, "index_code가 모두 KOSPI"):
+            self.evaluate()                       # 이름이 가장 늦은 기본 파일이어도 같다
+        path = self.tmp / "no_code.parquet"
+        pd.read_parquet(self.kospi).drop(columns="index_code").to_parquet(path, index=False)
+        with self.assertRaisesRegex(fo.ForwardOutcomeError, "열 없음"):
+            self.evaluate(kospi=path)
 
 
 class HelpersTest(unittest.TestCase):

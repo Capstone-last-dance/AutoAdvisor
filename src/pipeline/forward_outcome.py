@@ -38,6 +38,7 @@ from src.pipeline import forward_test
 
 KST = "Asia/Seoul"
 OUTCOME_COLUMNS = ("mean_er_top20", "mean_er_flagged", "portfolio_return", "bm_return")
+KOSPI_CODE = "KOSPI"   # 코스피 종합. KOSPI200 파일을 --kospi로 넘기면 거부한다 (#107 C 2차 리뷰)
 KOSPI_GLOB = "A_kospi_plain_*/index_kospi_plain_*.parquet"   # A 코스피 종합 (src/portfolio/t7nw_report.py와 같다)
 log = logging.getLogger("forward_outcome")
 
@@ -67,8 +68,9 @@ def kospi_close(path: Path | None = None) -> pd.Series:
     frame = pd.read_parquet(path)
     if {"date", "close"} - set(frame):
         raise ForwardOutcomeError(f"코스피 종합 파일에 date·close 열이 없다: {Path(path).name}")
-    if "index_code" in frame and frame["index_code"].nunique() != 1:
-        raise ForwardOutcomeError("코스피 종합 파일에는 지수 한 종류만 있어야 한다")
+    if "index_code" not in frame or not (frame["index_code"].astype(str) == KOSPI_CODE).all():
+        found = sorted(frame["index_code"].astype(str).unique()) if "index_code" in frame else "열 없음"
+        raise ForwardOutcomeError(f"코스피 종합 파일은 index_code가 모두 {KOSPI_CODE}여야 한다 ({found}): {Path(path).name}")
     close = pd.Series(pd.to_numeric(frame["close"], errors="coerce").to_numpy(dtype=float),
                       index=pd.DatetimeIndex(pd.to_datetime(frame["date"])))
     if close.index.has_duplicates:
