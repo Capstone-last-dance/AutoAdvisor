@@ -416,6 +416,20 @@ fi
 
 기존 `.env`가 있으면 그대로 유지한다. 새 `.env`의 키 값은 PM에게 받아 채운다 ([기밀 정보](#기밀-정보)).
 
+### 실행에 필요한 데이터
+
+수집 원본과 모델 파일은 Git에 올리지 않는다 (`.gitignore`). 새로 clone한 PC에서 주간 실행을 하려면 아래를 먼저 받아 둔다. 테스트와 [샘플 대시보드](#대시보드)는 이것 없이도 된다.
+
+| 위치 | 내용 | 받는 곳 |
+|---|---|---|
+| `data/raw/2026-11-02/` | KRX Open API 원본(`openapi/`)과 KIND 종목 목록(`kind/`) | A가 공유하는 원본 묶음(`A_raw_*.zip`)을 `data/raw/`에 푼다. 매주 토요일 `A_raw_incremental/openapi`를 `openapi/`에 합친다 (기존 파일은 그대로 두고 새 날짜 파일만 더한다) |
+| `data/raw/{날짜}/*_PM_disclosures_*/` | OpenDART 공시 목록 원본 | PM 공유 zip을 `data/raw/`에 그대로 푼다 |
+| `data/raw/{날짜}/*_PM_news_m6_*/` | 빅카인즈 뉴스 런 (M6 근거의 뉴스 줄) | PM 공유 zip을 `data/raw/`에 그대로 푼다 |
+| `models/final/` | A 최종 모델 파일과 `final_sha256.json` | A |
+| `data/raw/fred/` | B nw_cap의 미국 값(FRED) | 4단계가 실행 때 내려받는다 (`FRED_API_KEY`가 있으면 API, 없으면 공개 CSV) |
+
+`data/processed/`의 표는 주간 실행 1단계(M1)가 원본으로 갱신한다. 받은 뒤 [주간 기록 준비 점검](#주간-기록-준비-점검)으로 빠진 것이 없는지 확인한다.
+
 ### 테스트
 
 테스트는 `tests/{영역}/` 아래에 두고 pytest로 실행한다.
@@ -451,6 +465,8 @@ python -m src.pipeline.run_weekly --date YYYY-MM-DD
 ```
 
 5.2절 1~7단계를 순서대로 실행하고, 로그를 `logs/{date}.log`에 남긴다. 한 단계라도 실패하면 이후 단계를 실행하지 않고 종료 코드 1로 끝난다.
+
+실행 시간은 30분쯤이다. 12/4 정식 기록 기준으로 1단계(데이터 갱신) 14분, 2단계(피처) 9분, 4·5단계(nw_cap) 2분, 6단계(근거 요약) 3분, 7단계(기록·push) 몇 초가 걸렸다. 마감 전 여유를 두고 시작한다.
 
 - 먼저 신호일 t까지 [일간 경보](#일간-경보)를 돌린다. t일 경보 파일이 없으면 M9가 미수집으로 멈춘다.
 
@@ -503,11 +519,11 @@ python -m src.pipeline.forward_ready --date YYYY-MM-DD
 
 누락과 일정을 미리 확인하는 **선택 점검**이다. ❌가 있으면 종료 코드 2로 알려 주지만 기록을 막지는 않는다. 주간 운영 순서(12/4부터):
 
-1. 금요일(신호일) 15:30 전: 공시 사전점검 도구(`disclosure_preflight`)가 있으면 결과를 참고한다 (`forward_ready`의 공시 항목).
-2. 토요일 오전: 윤하님 자동 업로드 `A_raw_incremental/openapi`를 `data/raw/2026-11-02/`에 합친다.
+1. 금요일(신호일) 15:30 전: 공시 사전점검 도구(`disclosure_preflight`)가 있으면 결과를 참고한다 (`forward_ready`의 공시 항목). 실행 PC에 없는 날의 공시 원본은 PM zip을 `data/raw/`에 푼다.
+2. 토요일 오전: A 업로드 `A_raw_incremental/openapi`를 `data/raw/2026-11-02/openapi/`에 합친다. PM 뉴스 런 zip이 있으면 `data/raw/`에 푼다.
 3. 토요일 08:00 뒤: 경보 파일을 신호일까지 만든다 (`run_daily_alerts --from … --to <신호일>`).
-4. 담당자가 `forward_ready` 결과를 확인한 뒤 `forward/YYYYMMDD` 브랜치에서 `run_weekly --source-commit <main 해시>`로 기록한다.
-5. 기록 뒤 `publish_dashboard`로 대시보드를 갱신하고, 경보 파일 PR을 올린다.
+4. `forward_ready`가 "준비 끝"인지 확인한 뒤 `git switch -c forward/YYYYMMDD origin/main`에서 `run_weekly --date <신호일> --source-commit <main 해시>`로 기록한다 (30분쯤).
+5. 기록 뒤 `forward/YYYYMMDD` PR(merge commit으로만 병합)과 경보 파일 PR을 올리고, `publish_dashboard`로 대시보드를 갱신한다.
 
 #### 일간 경보
 
@@ -606,6 +622,8 @@ python -m src.pipeline.publish_dashboard --date YYYY-MM-DD --target ../배포저
 - 앱 코드에 커밋하지 않은 변경이 있으면 거부한다. 배포 커밋 메시지에 코드 커밋 해시가 남는다.
 - 배포 저장소의 `requirements.txt`는 대시보드에 필요한 패키지(numpy, pandas, pyarrow, streamlit, PyYAML)만 이 저장소와 같은 버전으로 적는다.
 - `--no-push`를 붙이면 배포 저장소에 커밋까지만 한다.
+- 같은 신호일을 다시 배포할 수 있다 (예: 근거 파일 교체 뒤). 새 커밋으로 올라간다.
+- push 뒤에도 앱이 이전 신호일을 보이면 share.streamlit.io에서 앱의 Settings(저장소 `AutoAdvisor-dashboard`, 브랜치 `main`, 파일 `app/Home.py`)를 확인하고 Reboot한다.
 
 (명세서 6.11절, 6.12절)
 
@@ -613,6 +631,6 @@ python -m src.pipeline.publish_dashboard --date YYYY-MM-DD --target ../배포저
 
 ## 기밀 정보
 
-`.env.example`을 복사해 `.env`를 만들고, 실제 키 값은 PM에게 받아 채운다. `.env`는 `.gitignore`에 들어 있으며 절대 커밋하지 않는다. 코드는 환경 변수 이름(`OPENDART_API_KEY`, `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`)으로만 키를 참조한다.
+`.env.example`을 복사해 `.env`를 만들고, 실제 키 값은 PM에게 받아 채운다. `.env`는 `.gitignore`에 들어 있으며 절대 커밋하지 않는다. 코드는 환경 변수 이름(`.env.example`의 `OPENDART_API_KEY`, `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`, `FRED_API_KEY`)으로만 키를 참조한다. 주간 실행에 꼭 필요한 키는 `OPENDART_API_KEY`이고, `FRED_API_KEY`는 없으면 공개 CSV로 받는다. 배포 앱은 키를 쓰지 않는다.
 
 (명세서 R-16, 6.12절)
