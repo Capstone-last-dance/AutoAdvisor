@@ -7,6 +7,7 @@ import json
 import pytest
 
 import body_summary as B
+import compare as C
 import excerpts as E
 import fetch_documents as F
 from body_summary import S
@@ -157,7 +158,14 @@ def test_body_prompt_lists_excerpts_and_missing_documents():
 def test_title_arm_is_official_flow():
     rec = record("주식소각결정")
     answer = "주식 소각 결정을 공시했다 [1]."
-    assert B.run_arm("title", [rec], Fake(answer)) == S.summarize_records([rec], Fake(answer))
+
+    def without_seconds(result):                     # 기록의 sec(실행 시간)은 매번 조금씩 다르다
+        out, report = result
+        return out, [{**row, "attempts": [{k: v for k, v in a.items() if k != "sec"} for a in row["attempts"]]}
+                     for row in report]
+
+    assert without_seconds(B.run_arm("title", [rec], Fake(answer))) == \
+        without_seconds(S.summarize_records([rec], Fake(answer)))
 
 
 def test_body_arm_retry_then_template_and_restores_official_module():
@@ -235,3 +243,33 @@ def test_disclosure_receipts_skip_news_and_check_url(tmp_path):
     path.write_text(json.dumps(rec, ensure_ascii=False) + "\n", encoding="utf-8")
     with pytest.raises(ValueError):
         F.disclosure_receipts(path)
+
+
+# --- 비교 집계 -----------------------------------------------------------------
+
+def test_problem_categories_cover_official_and_body_reasons():
+    rec = record("[기재정정]주식소각결정", "기업설명회(IR)개최")
+    problems = S.check("주식 소각 1,000주 상승 연장을 공시했다 [1]. 안녕 [3]. 하나. 둘 [2]. 셋 [2]. 넷 [2].", rec)
+    problems += B.body_check("임직원 5주 주식 소각 정정을 공시했다 [1]. 기업설명회 개최를 공시했다 [2].", rec, {})
+    assert "기타" not in {C.category(p) for p in problems}, [p for p in problems if C.category(p) == "기타"]
+    assert C.category("4문장 (3문장 초과)") == "3문장 초과"
+
+
+def test_disclosure_text_and_number_detection():
+    summary = "1,000주 소각을 공시했다 [1].\n최근 20거래일 뉴스: 기사 2026 (언론, 2026-12-01) [2]"
+    assert C.disclosure_text(summary) == "1,000주 소각을 공시했다 [1]."
+    assert C.has_number(C.disclosure_text(summary))
+    assert not C.has_number("주식 소각을 공시했다 [1] [12].")
+
+
+def test_numbers_beyond_disclosure_dates():
+    rec = record("주식소각결정", "기업설명회(IR)개최")          # 공시일 2026-11-21, 2026-11-22
+    text = "2026-11-21 보통주식 176,822주 소각을 공시했다 [1]. 2026-11-22 기업설명회 개최를 공시했다 [2]."
+    assert C.beyond_dates(text, rec) == ["176822"]
+    assert C.beyond_dates("2026-11-22 기업설명회 개최를 공시했다 [2].", rec) == []
+    assert C.beyond_dates("2026-11-22 주식 소각을 공시했다 [1].", rec) == ["22"]    # 다른 공시의 날짜
+
+
+def test_word_misses_reads_problem_lists():
+    report = [{"attempts": [{"problems": [f"{B.BODY_WORD} ['일부터', '것을']: 2026년 11월 30일부터 ..."]}]}]
+    assert C.word_misses(report) == {"일부터": 1, "것을": 1}
