@@ -525,6 +525,21 @@ python -m src.pipeline.forward_ready --date YYYY-MM-DD
 4. `forward_ready`가 "준비 끝"인지 확인한 뒤 `git switch -c forward/YYYYMMDD origin/main`에서 `run_weekly --date <신호일> --source-commit <main 해시>`로 기록한다 (30분쯤).
 5. 기록 뒤 `forward/YYYYMMDD` PR(merge commit으로만 병합)과 경보 파일 PR을 올리고, `publish_dashboard`로 대시보드를 갱신한다.
 
+#### forward test 사후 성과
+
+라벨 확정일(신호일 t+1+20거래일) 장 마감이 지나면 C의 사후 성과 함수로 사후 열을 채운다 (6.8절).
+
+```bash
+python -m src.pipeline.forward_outcome --date YYYY-MM-DD --dry-run   # 계산만
+python -m src.pipeline.forward_outcome --date YYYY-MM-DD             # forward_log.csv에 적는다
+```
+
+- 대상은 `forward_log.csv`의 정식 기록뿐이다. 신호·비중은 게시된 태그 `ft-*`에서 읽고, 라벨은 C `build_labels`로 그 신호일 하나만 메모리에서 계산한다(공용 `labels.parquet`는 고치지 않는다).
+- 접근 정책은 `configs/prereg.yaml`의 `holdout_signal_range`·`holdout_open_date`로 만든다. 비중이 있는 기록은 C 엔진으로 기록된 비중을 재생하고 PM M9 `engine_alerts`를 적용한다.
+- 사후 열 4개(`mean_er_top20`, `mean_er_flagged`, `portfolio_return`, `bm_return`)만 채우고 원래 신호·커밋 해시는 그대로 둔다. 값이 없으면 빈칸으로 두고 0으로 채우지 않는다. 결측 건수는 실행 로그에만 남긴다. 이미 채운 행은 다시 쓰지 않는다.
+- `data/processed`가 라벨 확정일까지 갱신돼 있어야 한다(주간 실행 1단계 뒤). 11/06은 라벨 확정일 12/7이라 12/12(토) 12/11 주간 실행 뒤에 돌리고, 비중 없는 주라 ER 평균 두 개만 채워진다. 바뀐 `forward_log.csv`는 PR로 main에 올린다.
+- 비중이 있는 기록의 `bm_return`은 코스피 종합 수익이다 (DEC-39, C PR #100). A 파일 `files/A_files/A_kospi_plain_*/index_kospi_plain_*.parquet` 중 이름이 가장 늦은 것을 C `benchmark_close`로 넘기고, `--kospi PATH`로 바꿀 수 있다. 파일이 라벨 확정일까지 있어야 한다. 비중 없는 기록은 이 파일이 필요 없다.
+
 #### 일간 경보
 
 달력일 d 하루의 M9 경보를 `alerts/{d}.parquet`에 저장한다 (작업 D-06). 공시 수집·종목 연결·거래일 달력·같은 사건의 기존 이력은 PM M9의 `daily_alerts(d)`가 처리하고, 실행기는 결과를 저장만 한다.
