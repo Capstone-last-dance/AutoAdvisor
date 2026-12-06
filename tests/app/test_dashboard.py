@@ -93,6 +93,33 @@ class SamplePagesTest(RootTest):
     def test_evidence_shows_summary(self):
         at = self.open(APP / "pages" / "3_evidence.py")
         self.assertTrue(any("샘플 요약" in m.value for m in at.markdown))
+        cards = " ".join(m.value for m in at.markdown)
+        self.assertIn("공시 1 · 뉴스 0", cards)          # 출처 종류별 건수 (OpenDART만이 아니다)
+        self.assertNotIn("모두 OpenDART", cards)
+
+    def test_news_source_has_no_receipt_number(self):
+        saved, io.ROOT = io.ROOT, self.tmp
+        date = SIGNAL_DATES[-1]
+        recs = io.read_evidence(date)
+        recs[0]["sources"].append({"n": 2, "type": "news", "id": "bigkinds:0410", "title": "샘플 기사",
+                                   "url": "https://example.com/news", "timestamp": f"{date}T08:00:00+09:00"})
+        io.write_evidence(date, recs)
+        io.ROOT = saved
+        text = " ".join(m.value for m in self.open(APP / "pages" / "3_evidence.py").markdown)
+        self.assertIn(f"뉴스 · 공개일 {date}", text)
+        self.assertNotIn("bigkinds:0410", text)          # 접수번호는 공시에만
+        self.assertIn("접수번호 sample", text)
+        self.assertIn("공시 1 · 뉴스 1", text)
+
+    def test_no_source_notice_names_news(self):
+        saved, io.ROOT = io.ROOT, self.tmp
+        date = SIGNAL_DATES[-1]
+        recs = io.read_evidence(date)
+        recs.append({**recs[0], "ticker": "000020", "sources": [], "summary": "출처 없는 샘플"})
+        io.write_evidence(date, recs)
+        io.ROOT = saved
+        text = " ".join(m.value for m in self.open(APP / "pages" / "3_evidence.py").markdown)
+        self.assertIn("인용할 공시·뉴스가 없습니다", text)
 
     def test_new_signal_file_shows_after_rerun(self):
         at = self.open(APP / "Home.py")
