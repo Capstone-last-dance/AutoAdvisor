@@ -93,6 +93,9 @@ class SamplePagesTest(RootTest):
     def test_evidence_shows_summary(self):
         at = self.open(APP / "pages" / "3_evidence.py")
         self.assertTrue(any("샘플 요약" in m.value for m in at.markdown))
+        cards = " ".join(m.value for m in at.markdown)
+        self.assertIn("공시 1 · 뉴스 0", cards)          # 출처 종류별 건수 (OpenDART만이 아니다)
+        self.assertNotIn("모두 OpenDART", cards)
 
     def test_new_signal_file_shows_after_rerun(self):
         at = self.open(APP / "Home.py")

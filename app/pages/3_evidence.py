@@ -9,7 +9,7 @@ SIGNAL_LABELS = {"crash": "진입 금지 경보", "rank": "진입 후보", "aler
 SIGNAL_COLORS = {"crash": "red", "rank": "green", "alert": "amber"}
 ORDER = {"crash": 0, "alert": 1, "rank": 2}
 
-ui.start_page("근거", "경보마다 신호일 15:30 이전에 공개된 공시만 인용하고, 원문 링크를 함께 보여줍니다.")
+ui.start_page("근거", "경보마다 신호일 15:30 이전에 공개된 공시·뉴스만 인용하고, 원문 링크를 함께 보여줍니다.")
 
 dates = io.list_dates("evidence")
 records = ui.read_evidence(dates[-1]) if dates else []
@@ -18,11 +18,12 @@ if not records:
 else:
     st.caption(f"근거 기준일: {dates[-1]}")
     sources = sum(len(rec["sources"]) for rec in records)
+    by_type = {t: sum(src.get("type") == t for rec in records for src in rec["sources"]) for t in ("disclosure", "news")}
     linked = len({rec["ticker"] for rec in records if rec["sources"]})
     ui.cards([
         ("근거 종목", len({rec["ticker"] for rec in records}), "종목", f"근거 기준일 {dates[-1]}", "blue"),
-        ("출처가 연결된 종목", linked, "종목", "최근 20거래일 공시", "green"),
-        ("인용 출처", sources, "건", "모두 OpenDART 원문 링크", "violet"),
+        ("출처가 연결된 종목", linked, "종목", "최근 20거래일 공시·뉴스", "green"),
+        ("인용 출처", sources, "건", f"공시 {by_type['disclosure']} · 뉴스 {by_type['news']}", "violet"),
     ])
 
     kinds = ["전체"] + [SIGNAL_LABELS[k] for k in sorted({rec["signal_type"] for rec in records}, key=ORDER.get)]
