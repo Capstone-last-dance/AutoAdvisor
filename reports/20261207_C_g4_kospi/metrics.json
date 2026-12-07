@@ -1,0 +1,31 @@
+{
+  "classification": "G4 benchmark replacement; fixed 2016-2025 v7 buffer_full",
+  "benchmark": "KOSPI composite price index",
+  "trading_days": 2446,
+  "weekly_samples": 519,
+  "first_fill": "2016-01-11",
+  "last_close": "2025-12-30",
+  "buffer_cagr": -0.07704543691763588,
+  "benchmark_cagr": 0.08583583025461028,
+  "annual_excess": -0.16288126717224616,
+  "ir": -1.0260093583812848,
+  "buffer_mdd": 0.6871119983696123,
+  "benchmark_mdd": 0.4389786736150936,
+  "double_cost_cagr": -0.15544051031180983,
+  "double_cost_annual_excess": -0.2412763405664201,
+  "checks": {
+    "annual_excess": false,
+    "ir": false,
+    "mdd": false,
+    "double_cost_excess": false
+  },
+  "passed": false,
+  "inputs_sha256": {
+    "reports\\20261118_B_buffer_wf\\daily_nav.csv": "76ce6bec71c0079474d06a7e24cf2bc41fe55874b1d61a078b436c19cfae53e8",
+    "reports\\20261118_B_buffer_wf\\weekly_excess.csv": "f9dc49eea79b4280ae188f0b6d90b38b9020a74f313aa912b17ca0a898e66fa3",
+    "reports\\20261123_C_c10_v7_final\\metrics.json": "75de8a5ec7306446dcfd3d0928b6093236d09368838225a62ec369f6431e9fbe",
+    "reports\\20261123_C_c10_v7_final\\double_cost_nav.csv": "b1d754523f868331414e682eff62702c1e05ccef43adc2ba35f56a5b8cb7ce01",
+    "reports\\20261201_C_c12_dec39_v2\\daily_nav_chained.csv": "a95974746f23b791fd01488298f502681a556abac1f3c6a41b0526f404739f8b",
+    "reports\\20261201_C_c12_dec39_v2\\metrics.json": "f90b339ac43aefe199dab073746a577549b601c63456734c4aade206f3a2c375"
+  }
+}
