@@ -1,0 +1,6 @@
+f6845599394eaaf5b3d6291a2fc3d131e53fb3d9
+uncommitted: docs/design_B.md
+uncommitted: docs/status.md
+uncommitted: reports/20261206_B_b09/report.md
+uncommitted: src/portfolio/b09_report.py
+uncommitted: tests/portfolio/test_b09_report.py

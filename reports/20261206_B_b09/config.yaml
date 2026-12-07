@@ -1,0 +1,87 @@
+run_id: 20261206_B_b09
+made_by: src/portfolio/b09_report.py
+made: '2026-12-07'
+label: 탐색 (R-15). KPI 판정에 쓰지 않는다
+source:
+  run_id: 20261130_B_nwcap
+  files:
+  - nav_daily_2016_2025.csv
+  - nav_daily_2026.csv
+  - positions/nw_cap_2016_2025.parquet
+  - positions/nw_cap_2026.parquet
+  - e_path.csv
+  - cd91_monthly.csv
+periods:
+  '2016_2025': 첫 체결일 2016-01-11 ~ 2025-12-30 종가
+  '2026': 첫 체결일 2026-01-05 ~ 2026-11-27 종가
+  split_year: 2020
+cash: CD 91일물 (FRED IR3TIB01KRM156N 월평균, cd91_monthly.csv), 연율을 달력일로 복리
+same_exposure_weight: 구간마다 nw_cap positions의 1 − CASH 평균
+bear_markets:
+  rule: 코스피 종합이 고점에서 20% 넘게 내린 구간, 고점일 → 저점일 종가
+  depth: 0.2
+  lookback_trading_days: 250
+  windows:
+  - name: 2018 하락장
+    peak: '2018-01-29'
+    trough: '2019-01-03'
+  - name: 2020 코로나 폭락
+    peak: '2020-01-22'
+    trough: '2020-03-19'
+  - name: 2021~2022 하락장
+    peak: '2021-07-06'
+    trough: '2022-09-30'
+  - name: 2026 하락장
+    peak: '2026-06-22'
+    trough: '2026-11-25'
+  changed: 2026-12-07 사용자 요청. 12/6판은 동일가중 코스피가 15% 이상 내린 구간
+c12_table:
+  nw_cap:
+    '2016_2025': 0.7333
+    '2026': 0.0449
+    cagr: 0.0577
+    mdd: 0.1641
+    sharpe: 0.448
+  ew_kospi:
+    '2016_2025': 0.9246
+    '2026': -0.1069
+    cagr: 0.0525
+    mdd: 0.5061
+    sharpe: 0.252
+  kospi:
+    '2016_2025': 1.224
+    '2026': 0.1028
+    cagr: 0.0885
+    mdd: 0.4846
+    sharpe: 0.382
+  kospi_cash_mix:
+    '2016_2025': 0.5999
+    '2026': 0.0874
+    cagr: 0.0537
+    mdd: 0.1776
+    sharpe: 0.401
+c12_tolerance:
+  '2016_2025': 5.0e-05
+  '2026': 5.0e-05
+  cagr: 5.0e-05
+  mdd: 5.0e-05
+  sharpe: 0.0005
+nw_cap:
+  model_id: nw_cap
+  holdings: 120
+  exit_rank_greater_than: 180
+  rebalance_every_weeks: 2
+  constructor: buffer
+  exposure: 리밸런싱 주 E = min(E_RL, E_M8), 사이 주 주식 합이 E_M8을 넘으면 E_M8로 줄인다
+  forward_start: '2026-12-04'
+prereg:
+  path: configs/prereg.yaml
+  sha256: 26a90394ae818609395cd0574ddd0b28989bf2ddef33a9f5a967de33d39ecd01
+figures:
+  dpi: 200
+  font: Malgun Gothic
+  colors:
+    nw_cap: '#2a78d6'
+    ew_kospi: '#eb6834'
+    kospi: '#1baf7a'
+  surface: '#fcfcfb'
