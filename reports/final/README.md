@@ -6,6 +6,8 @@
 
 B의 `nw_cap 결과 묶음`은 각 구간 첫 NAV를 1로 맞춘 대조값이라 2016~2025 누적을 +73.4%로 표시한다. 이 폴더는 C-12 공식 장부대로 첫 체결 비용을 포함해 +73.33%를 사용한다. 반올림한 CAGR·MDD·샤프는 같다. 비교 전략에는 거래비용을 부과하지 않았다.
 
-`metrics.json`에 판정값, G4 코스피 종합 재계산값, G6 주간 변경 실험, 발표 모델 공식 성과, 입력 SHA-256과 원본 실행 커밋을 기록했다. G6의 상세 비용 전·후 표와 NAV는 `reports/20261207_C_g6_weekly/`에 있다. 화면 CSV는 `python -m src.backtest.final_report`로 이 원본에서 생성했다. 설정 사본은 `config.yaml`, 생성 코드의 커밋은 `git_commit.txt`다.
+`summary.csv`는 `reports/20261201_C_c12_dec39_v2/metrics.json`의 `metrics.strategies`에서 네 전략(`nw_cap`, `ew_kospi`, `kospi`, `kospi_cash_mix`)과 세 구간(`2016_2025`, `2026`, `chained`)의 값을 그대로 옮긴 12행 표다. `sharpe` 열은 원본의 `sharpe_vs_cd91`이다. 화면에서 `nav.csv`를 재계산해 성과 수치를 만들지 않는다.
+
+`metrics.json`에 판정값, G4 코스피 종합 재계산값, G6 주간 변경 실험, 발표 모델 공식 성과, 입력 SHA-256과 원본 실행 커밋을 기록했다. G6의 상세 비용 전·후 표와 NAV는 `reports/20261207_C_g6_weekly/`에 있다. `kpi.csv`·`nav.csv`·`periods.csv`는 `python -m src.backtest.final_report`로 원본에서 생성했다. 설정 사본은 `config.yaml`, 생성 코드의 커밋은 `git_commit.txt`다.
 
 이 브랜치의 결과는 PM 검토 전이며, 승인과 병합 전에는 배포 화면에 반영되지 않는다.
