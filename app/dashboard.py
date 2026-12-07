@@ -196,8 +196,10 @@ def pct(value: float, digits: int = 1) -> str:
     return f"{float(value) * 100:.{digits}f}%"
 
 
-# 어두운 바탕(#0e1116)에서 검증한 색. 두 계열을 같이 쓰는 그림은 파랑·주황만 쓴다.
-C_SERIES1, C_SERIES2 = "#3987e5", "#d95926"
+# 어두운 바탕(#0e1116)에서 색각 검증을 통과한 계열 색(파랑·주황·청록·노랑 순서 고정).
+# 계열이 이 수보다 많으면 색을 지정하지 않고 기본값에 맡긴다.
+SERIES = ("#3987e5", "#d95926", "#199e70", "#c98500")
+C_SERIES1, C_SERIES2 = SERIES[0], SERIES[1]
 C_RISK, C_REST = "#d03b3b", "#333b47"
 C_INK, C_MUTED, C_GRID = "#c3c2b7", "#898781", "#242a33"
 

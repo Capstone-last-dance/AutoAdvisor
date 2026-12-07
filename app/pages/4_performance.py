@@ -78,7 +78,10 @@ else:
         st.write("NAV 자료가 아직 없습니다.")
     else:
         wide = nav.pivot_table(index="date", columns="series", values="nav", aggfunc="last").sort_index()
-        st.line_chart(wide, color=[ui.C_SERIES1, ui.C_SERIES2, ui.C_MUTED][: wide.shape[1]], height=320)
+        wide = wide[sorted(wide.columns)]          # 색이 계열에 고정되도록 열 순서를 정한다
+        # 계열 수가 검증된 색 수보다 많으면 색을 지정하지 않는다 (지정하면 Streamlit이 길이 불일치로 멈춘다)
+        colors = list(ui.SERIES[: wide.shape[1]]) if wide.shape[1] <= len(ui.SERIES) else None
+        st.line_chart(wide, color=colors, height=340)
         st.caption(f"기간: {wide.index[0]:%Y-%m-%d} ~ {wide.index[-1]:%Y-%m-%d}")
 
     ui.section("분석 구간", "구간별 평가 기준")
