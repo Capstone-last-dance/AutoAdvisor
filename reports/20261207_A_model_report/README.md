@@ -54,7 +54,7 @@ R-05("모든 성과 지표는 M5의 함수로만 계산한다")에 따라 공식
 10개 폴드 × (게이트 + 순위 모델) 파일의 SHA-256은 `metrics.json`의 `folds[].model_sha256`에
 전부 기록돼 있다. `.gitignore`의 팀 규칙(PM 11/10: 모델 가중치는 팀 드라이브 run_id 폴더에 보관하고 `metrics.json`에 SHA-256을 남김; `*.joblib`·`gate_*.txt`·`ranker_*.txt` 무시)에 따라
 git에는 가중치를 커밋하지 않고 `metrics.json`의 해시와 R-10 파일(`config.yaml`, `git_commit.txt`)·`calibration_{year}.csv`를 남겼다.
-원본 모델 파일(`.txt`·`_aux.joblib`·`_meta.json`, 폴드당 2개 모델 × 3파일, 합 4.4MB)은 현재 로컬 `reports/20261117_A_wfnews/models/`에 있으며, 팀 드라이브 업로드는 별도 진행 예정이다.
+원본 모델 파일(`.txt`·`_aux.joblib`·`_meta.json`, 폴드당 2개 모델 × 3파일, 총 60개·합 4.4MB)은 팀 공유 드라이브 `A06_07_wfnews_20261117/reports/models/`에 이미 업로드돼 있으며, `A06_07_wfnews_20261117/SHA256SUMS.txt` 및 `metrics.json`의 해시 60건이 모두 일치한다.
 재현이 필요하면 `src/models/walk_forward.run(..., run_id="20261117_A_wfnews", ...)`을
 `wf_diagnostics.parquet` 생성 시점(`git_commit.txt` 참고)의 피처·라벨 입력으로 다시 돌리면 같은 해시가 나온다(결정적 시드 42).
 
