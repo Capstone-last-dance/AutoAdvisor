@@ -1,8 +1,8 @@
 """Assemble the reviewed C evidence for the D-09 performance page.
 
 G0-G7 are preregistered 2016-2025 results. The 2016-2026 NAV is a separate
-exploratory presentation model comparison. G6 remains unreported until daily
-inputs exist; it is never inferred from weekly data.
+exploratory presentation model comparison. The weekly-cadence G6 replacement
+is a separate, explicitly labelled experiment, not the original G6 cadence.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ SOURCES = {
     "c10_periods": ROOT / "reports/20261123_C_c10_v7_final/periods.csv",
     "c12_metrics": ROOT / "reports/20261201_C_c12_dec39_v2/metrics.json",
     "c12_nav": ROOT / "reports/20261201_C_c12_dec39_v2/daily_nav_chained.csv",
+    "g6_weekly": ROOT / "reports/20261207_C_g6_weekly/metrics.json",
     "prereg": ROOT / "configs/prereg.yaml",
 }
 
@@ -41,6 +42,11 @@ def _sha256(path: Path) -> str:
 def assemble() -> tuple[dict, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     g0, g1g3, g2 = _read("g0"), _read("g1g3"), _read("g2")
     g5g7, c12, g4 = _read("g5g7"), _read("c12_metrics"), calculate_g4()
+    g6 = _read("g6_weekly")
+    if not g6["classification"].startswith("weekly-cadence replacement experiment"):
+        raise ValueError("G6 replacement experiment must be explicitly labelled")
+    if set(g6["results"]) != {f"h{h}_{mode}" for h in (1, 5, 20) for mode in ("gross", "net")}:
+        raise ValueError("G6 cost-before/after results are incomplete")
     violations = g0["g0"]["violations"]
     if len(violations) != 8 or not g0["criteria"]["g0_violations_zero"]:
         raise ValueError("G0 scope or judgment differs from the final B-07 handoff")
@@ -57,7 +63,9 @@ def assemble() -> tuple[dict, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         ("G3", "순위 IC 기준선 대비 개선", f"{g1g3['G3']['ic_gain']:+.4f}", "≥ +0.01", "미달", "평균 IC 0.0684는 ≥0.03 충족"),
         ("G4", "코스피 종합 대비 연 초과수익", f"{g4['annual_excess'] * 100:+.2f}%p", "≥ +3%p", "미달", f"IR {g4['ir']:.3f}; MDD·2배 비용도 미달"),
         ("G5", "RL − 버퍼 IR", f"{g5g7['g5_check']['ir_gain']:+.3f}", "≥ +0.10", "미달", f"대체 기준 회전율 비 {g5g7['g5_check']['turnover_ratio']:.3f} > 0.7"),
-        ("G6", "h=1·5·20 거래 간격 비교", "", "보고 전용", "미산출", "전 거래일 U_t·피처 미인계; 주간 표본으로 대체하지 않음"),
+        ("G6", "h=1·5·20 주간 예측 기간 비교",
+         "; ".join(f"h{h} {g6['results'][f'h{h}_net']['annual_excess'] * 100:+.2f}%p" for h in (1, 5, 20)),
+         "보고 전용", "변경 실험", "세 기간 모두 주간 리밸런싱; 원 명세의 일별·5일·20일 간격 G6과 구분"),
         ("G7", "M8·M9 적용 MDD 상대 감소", f"{g5g7['g7']['mdd_reduction_relative'] * 100:+.2f}%", "≥ 25%", "미달", "CAGR 양보 3.29%p > 허용 2%p"),
     ]
     kpi = pd.DataFrame(rows, columns=["gate", "kpi", "value", "threshold", "verdict", "note"])
@@ -88,7 +96,8 @@ def assemble() -> tuple[dict, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         "classification": "C official gate evidence (2016-2025) and separate exploratory presentation NAV (2016-2026)",
         "project_success": False,
         "project_success_basis": "configs/prereg.yaml project_success=[G0,G1,G2]; G1 and G2 failed",
-        "g6_status": "not_calculated_daily_inputs_unavailable",
+        "g6_status": "weekly_replacement_reported_original_cadence_unchecked",
+        "g6_weekly_detail": g6,
         "kpi": kpi.to_dict(orient="records"),
         "g4_detail": g4,
         "presentation_performance": c12["metrics"]["strategies"],
