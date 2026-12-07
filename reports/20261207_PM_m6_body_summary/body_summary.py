@@ -66,6 +66,7 @@ SYSTEM_BODY = (
 )
 
 NO_BODY = "(받지 못함)"
+ARM_MAX_NEW_TOKENS: dict[str, int] = {}          # 판별 출력 한도 기록용 (v2가 body_v2 = 256을 넣는다)
 OFFICIAL_WORD = "인용 공시 제목에 없는 말"
 OFFICIAL_NUMBER = "출처에 없는 숫자"
 BODY_WORD = "인용 공시 제목·본문에 없는 말"
@@ -263,12 +264,14 @@ def main(argv=None) -> int:
         out, report = run_arm(arm, records, _instrument(generate, tok, calls), bodies)
         seconds = round(time.time() - start, 1)
         meta = {"date": args.date, "input": str(args.input), "model": S.MODEL_ID, "revision": S.MODEL_REVISION,
-                "max_new_tokens": S.MAX_NEW_TOKENS, "decoding": "greedy, enable_thinking=False", "seconds": seconds,
+                "max_new_tokens": ARM_MAX_NEW_TOKENS.get(arm, S.MAX_NEW_TOKENS),
+                "decoding": "greedy, enable_thinking=False", "seconds": seconds,
                 "arm": arm}
         path = S.write_outputs(args.date, out, report, meta, args.out / arm)
         run["arms"][arm] = {"seconds": seconds, "output_sha256": _sha(path),
                             "max_memory_allocated": torch.cuda.max_memory_allocated(),
-                            "max_memory_reserved": torch.cuda.max_memory_reserved(), "calls": calls}
+                            "max_memory_reserved": torch.cuda.max_memory_reserved(),
+                            "max_new_tokens": ARM_MAX_NEW_TOKENS.get(arm, S.MAX_NEW_TOKENS), "calls": calls}
         counts = {m: sum(r["method"] == m for r in report) for m in sorted({r["method"] for r in report})}
         print(f"{arm}: {len(out)}건 {counts} {seconds}초 → {path}", flush=True)
     (args.out / "run_meta.json").write_text(json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
