@@ -14,8 +14,8 @@ gap = ui.alert_gap_warning(window, read_all) if ready else None
 if ready:
     ui.cards([
         ("최근 20거래일 경보", "미수집" if gap else (0 if alerts is None else len(alerts)), "" if gap else "건",
-         f"경보 기준일 {window.base}", "amber"),
-        ("경보 종목", "-" if alerts is None else alerts["ticker"].nunique(), "종목", "20거래일 신규 진입 금지(쿨다운)", "red"),
+         "확정된 거래일 기준", "amber"),
+        ("경보 종목", "-" if alerts is None else alerts["ticker"].nunique(), "종목", "20거래일 신규 진입 금지(쿨다운)", "blue"),
         ("확인 유형", len(ui.trigger_names()), "종", "사전등록된 위험 공시 유형", "blue"),
     ])
 if window is not None:
@@ -31,6 +31,9 @@ if ready and alerts is None and not gap:
 elif ready and alerts is not None:
     triggers = ui.trigger_names()
     alerts = alerts.sort_values(["date", "available_at"], ascending=False)
+    counts = alerts["trigger_type"].map(lambda t: triggers.get(t, t)).value_counts()
+    ui.section("유형별 경보 건수", f"최근 20거래일 · 총 {len(alerts)}건")
+    ui.count_chart(counts.index, counts.to_numpy())
     ui.section("경보 목록", "최신순", ui.badge("주중 경보", "amber"))
     st.dataframe(pd.DataFrame({
         "날짜": alerts["date"].dt.strftime("%Y-%m-%d"),
@@ -40,6 +43,6 @@ elif ready and alerts is not None:
         "접수번호": alerts["rcept_no"],
         "이용 가능 시각": alerts["available_at"].dt.strftime("%Y-%m-%d %H:%M"),
         "생성 시각": alerts["generated_at"].dt.strftime("%Y-%m-%d %H:%M"),
-    }), hide_index=True)
+    }), hide_index=True, height=560)
 
 ui.end_page()

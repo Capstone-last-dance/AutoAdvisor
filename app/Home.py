@@ -5,7 +5,7 @@ import streamlit as st
 import dashboard as ui
 
 latest = ui.start_page("개인 투자자 종목 진입 판단 보조 시스템",
-                       "진입 전에 급락 위험과 관련 공시를 한 화면에서 확인합니다. 왼쪽 메뉴에서 페이지를 고르세요.")
+                       "진입 전에 급락 위험과 관련 공시를 한 화면에서 확인합니다. 위 메뉴에서 세부 화면으로 갈 수 있습니다.")
 
 signals = ui.read("signals", latest) if latest else None
 window = ui.alert_window(20)
@@ -28,25 +28,57 @@ col4.metric("분석 종목", "-" if signals is None else f"{len(signals)}종목"
 if latest is None:
     st.info("아직 신호 파일이 없습니다.")
 else:
-    ui.section("이용 흐름", "경보에서 원문 공시까지 세 단계")
-    ui.html('<div class="aa-flow">'
-            '<div class="aa-step"><div class="n">STEP 1</div><b>이번 주 신호</b>'
-            '<span>진입 금지 경보와 진입 후보를 확인</span></div><div class="aa-arrow">›</div>'
-            '<div class="aa-step"><div class="n">STEP 2</div><b>근거 확인</b>'
-            '<span>경보 종목의 공시 요약과 DART 원문</span></div><div class="aa-arrow">›</div>'
-            '<div class="aa-step"><div class="n">STEP 3</div><b>기록 검증</b>'
-            '<span>forward test로 신호가 미리 고정됐는지 확인</span></div></div>')
+    positions = ui.read("positions", latest)
+    names = ui.ticker_names()
+    stocks = None if positions is None or positions.empty else positions[positions["ticker"] != "CASH"]
+    equity = None if stocks is None else float(stocks["target_weight"].sum())
 
-    if flagged is not None and not flagged.empty:
-        top = flagged.sort_values("crash_prob", ascending=False).head(8)
-        ui.section("급락 위험 상위 종목", f"신호일 {latest} · 20거래일 내 지수 대비 −15%p 급락 확률",
-                   ui.badge("진입 금지 경보", "red"))
-        names = ui.ticker_names()
-        rows = "".join(
-            f'<div class="row"><span class="i">{i}</span><span class="c">{ui.esc(ui.ticker_label(r.ticker, names))}</span>'
-            f'<span class="bar"><i style="width:{max(2.0, float(r.crash_prob) * 100):.1f}%"></i></span>'
-            f'<span class="p">{float(r.crash_prob):.0%}</span></div>'
-            for i, r in enumerate(top.itertuples(), start=1))
-        ui.html(f'<div class="aa-risk">{rows}</div>')
+    verdict = (f"{len(signals):,}종목을 분석해 급락 위험 상위 10%인 "
+               f"{0 if flagged is None else len(flagged)}종목을 진입 금지로 걸렀습니다.") if signals is not None else ""
+    if equity is not None:
+        verdict += f" 모델 포트폴리오는 주식 {ui.pct(equity)} · 현금 {ui.pct(1 - equity)}입니다."
+    if verdict:
+        with st.container(border=True):
+            ui.card_title("이번 주 판단", f"신호일 {latest}")
+            st.write(verdict)
+
+    left, right = st.columns([1.05, 1], gap="medium")
+    with left:
+        if flagged is not None and not flagged.empty:
+            with st.container(border=True):
+                ui.card_title("급락 위험 상위 종목", "20거래일 내 지수 대비 −15%p 급락 확률 (%)",
+                              ui.badge("진입 금지 경보", "red"))
+                top = flagged.sort_values(["crash_prob", "ticker"], ascending=[False, True]).head(5)
+                ui.risk_chart(ui.ticker_labels(top["ticker"], names), top["crash_prob"] * 100)
+                st.caption("종목별 근거는 '이번 주 신호' 화면의 표에서 종목을 클릭하면 바로 열립니다.")
+        if stocks is not None:
+            with st.container(border=True):
+                ui.card_title("모델 포트폴리오", f"보유 {len(stocks)}종목 · 노출 상한 "
+                              f"{ui.pct(positions['exposure'].iloc[0])}", ui.badge("정보 제공용", "blue"))
+                ui.split_bar([("주식", equity, ui.C_SERIES1), ("현금", max(0.0, 1 - equity), ui.C_REST)])
+
+    with right:
+        if signals is not None and not signals.empty:
+            with st.container(border=True):
+                cut = float(flagged["crash_prob"].min()) * 100 if flagged is not None and not flagged.empty else None
+                ui.card_title("급락 확률 분포", f"분석 종목 {len(signals):,}개(세로축 종목 수) · 상위 10%를 경보")
+                ui.prob_distribution(signals["crash_prob"], cut)
+        index = ui.read("index")
+        if index is not None and not index.empty:
+            bm_dates = index.loc[(index["index_code"] == "KOSPI200") & (index["date"] <= latest), "date"]
+            bm_end = bm_dates.max().strftime("%Y-%m-%d") if not bm_dates.empty else latest
+            with st.container(border=True):
+                ui.card_title("코스피 200", f"최근 6개월 · {bm_end} 종가까지")
+                ui.index_chart(index, latest)
+
+    with st.container(border=True):
+        ui.card_title("이 화면의 숫자가 지키는 규칙", "명세 4.2·4.3·6.7·6.8절")
+        ui.rules([
+            ("정보 시점", "신호는 신호일(금) 종가까지의 정보로만 만들고, 체결은 다음 거래일 종가로 가정합니다."),
+            ("근거 인용", "공시·뉴스 근거는 신호일 <code>15:30</code> 이전에 공개된 것만 인용합니다."),
+            ("기록 고정", f"결과가 나오기 전에 Git 커밋·태그로 고정합니다 "
+                       f"(공식 기록 <code>{0 if forward_log is None else len(forward_log)}</code>건)."),
+            ("성과 수치", "성과는 평가 함수(M5) 하나로만 계산하고, 확정된 결과만 '성과' 화면에 올립니다."),
+        ])
 
 ui.end_page()
