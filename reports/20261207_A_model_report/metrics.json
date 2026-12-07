@@ -441,5 +441,5 @@
   },
   "signal_dates": 520,
   "rows": 228422,
-  "signals_path": "/home/sogang007@SGVDI.local/AutoAdvisor/signals/wf_20261117_A_wfnews.parquet"
+  "signals_path": "signals/wf_20261117_A_wfnews.parquet"
 }
