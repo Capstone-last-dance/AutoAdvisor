@@ -42,8 +42,11 @@ def recheck(records: list[dict], report: dict, bodies: dict[str, str], arm: str)
         record, _ = S.disclosure_part(by_ticker[row["ticker"]])     # 공식 흐름처럼 공시 출처만 남긴다
         for i, attempt in enumerate(row.get("attempts") or []):
             text = attempt["summary"]
-            old = old_check(text, record)
-            assert old == attempt["problems"], (row["ticker"], i)     # 기록된 판정이 다시 나와야 한다
+            if arm == "body_v2":                     # 앞 코드의 v2 판정은 기록된 것을 그대로 쓴다
+                old = attempt["problems"]
+            else:
+                old = old_check(text, record)
+                assert old == attempt["problems"], (row["ticker"], i)     # 기록된 판정이 다시 나와야 한다
             new = V.body_check_v2(text, record, bodies)
             rows.append({"ticker": row["ticker"], "attempt": i + 1, "method": row["method"], "summary": text,
                          "v1": old, "v2": new, "v1_pass": not old, "v2_pass": not new})
@@ -57,9 +60,10 @@ def summarize(rows: list[dict]) -> dict:
         "first_pass": {"v1": sum(r["v1_pass"] for r in first), "v2": sum(r["v2_pass"] for r in first)},
         "first_v1_pass_v2_fail": [r["ticker"] for r in first if r["v1_pass"] and not r["v2_pass"]],
         "first_v1_fail_v2_pass": [r["ticker"] for r in first if not r["v1_pass"] and r["v2_pass"]],
+        # 레코드 단위 (한 레코드에 같은 이유가 여럿이어도 1) — compare.reason_counts와 같은 셈
         "first_reasons": {
-            "v1": dict(Counter(reason(p) for r in first for p in r["v1"]).most_common()),
-            "v2": dict(Counter(reason(p) for r in first for p in r["v2"]).most_common()),
+            "v1": dict(Counter(x for r in first for x in {reason(p) for p in r["v1"]}).most_common()),
+            "v2": dict(Counter(x for r in first for x in {reason(p) for p in r["v2"]}).most_common()),
         },
         # WORD_V2는 B.BODY_WORD와 같은 문구라 compare.word_misses로 센다
         "v2_words_still_missing": dict(C.word_misses([{"attempts": [{"problems": r["v2"]}]} for r in rows])
@@ -73,7 +77,7 @@ def main(argv=None) -> int:
     ap.add_argument("--input", type=Path, required=True)
     ap.add_argument("--excerpts", type=Path, required=True)
     ap.add_argument("--report", type=Path, required=True)
-    ap.add_argument("--arm", choices=("title", "body"), required=True)
+    ap.add_argument("--arm", choices=("title", "body", "body_v2"), required=True)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)
 

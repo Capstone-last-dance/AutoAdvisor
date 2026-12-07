@@ -20,9 +20,10 @@ def test_system_example_output_passes_v2_check():
     rec = record("주식소각결정", "[기재정정]유형자산양수결정", "자기주식처분결과보고서")
     bodies = bodies_for(rec, "1. 소각할 주식의 종류와 수 | 보통주식 (주) | 1,000,000\n7. 소각 예정일 | 2024-05-20",
                         "정정사유 | 양수 예정일 변경", "")
-    answer = ("보통주식 1,000,000주 소각을 결정했고 소각 예정일은 2024-05-20이다 [1]. "
+    answer = ("보통주식 1,000,000주, 소각 예정일 2024-05-20인 주식 소각 결정을 공시했다 [1]. "
               "유형자산 양수 결정 공시를 정정했다 [2]. 자기주식 처분 결과를 보고했다 [3].")
     assert answer in V.SYSTEM_BODY_V2
+    assert "결정했고" not in V.SYSTEM_BODY_V2          # 12/4 v2 첫 실행: 예시의 '결정했고'를 IR·계약에도 따라 씀
     assert V.body_check_v2(answer, rec, bodies) == []
 
 
@@ -269,3 +270,32 @@ def test_compare_handles_three_arms(tmp_path):
     assert page.count("<th>") == 5 and page.count("<col class='b'>") == 3
     assert C.category(f"{V.DATE_IS_DISCLOSURE} '2026-11-21': 문장") == "날짜: 공시일을 씀"
     assert C.category(f"{V.NUMBER_NO_LABEL} '40': 문장") == "숫자: 항목명 없음"
+
+
+def test_grammar_after_bare_numbers_and_compound_units():
+    """12/4 v2 첫 실행에서 문법 형태로 걸린 말 ('13:15이며', '6,480억 원이다', '09:10부터', '게재되었고')."""
+    body = "1. 일시 | 2026-11-20 | 13:15\n8. IR 자료 | 게재일시 | 2026-11-17\n시간 | 09:10 ~ 16:30\n당기순이익 | 6,480억"
+    title = "기업설명회(IR)개최(안내공시)"
+    assert V.unsupported_words_v2("일시 2026-11-20 13:15이며 시간 09:10부터 16:30까지이며 자료는 게재되었고 "
+                                  "당기순이익 6,480억 원이다 [1].", title, body) == []
+    assert V.unsupported_words_v2("기업설명회를 개최했으며 (10%) 이며 J.P. 모건이 참석한다 [1].", title,
+                                  body + "\n주관 | J.P.Morgan") == ["모건이", "참석한다"]
+
+
+def test_numbers_inside_terms_are_not_values():
+    rec = record("기업설명회(IR)개최")
+    bodies = bodies_for(rec, "4. 실시목적 | 2026년 3분기 경영실적 NDR\n5. 주요내용 | 1심 판결 설명")
+    assert V.body_check_v2("3분기 경영실적 NDR 목적의 기업설명회(IR) 개최를 공시했다 [1].", rec, bodies) == []
+    assert V.body_check_v2("1심 판결 설명을 위한 기업설명회(IR) 개최를 공시했다 [1].", rec, bodies) == []
+    assert V._is_term("중도금1") and V._is_term("3분기") and not V._is_term("880주") and not V._is_term("2차") and not V._is_term("000이며")
+    # 본문에 없는 용어는 숫자 검사를 받는다. 항목 번호('4. 실시목적')의 4는 값으로 치지 않는다
+    assert kinds(V.body_check_v2("4분기 경영실적 기업설명회(IR) 개최를 공시했다 [1].", rec, bodies)) == \
+        [V.NUMBER_NOT_IN_BODY]
+    assert V.values_only("4. 실시목적 | (2) 3분기 | 1,000 | 12.5") == "   실시목적 |     3분기 | 1,000 | 12.5"
+
+
+def test_number_followed_by_particle_is_one_value():
+    """12/4 062040: 'USD 19,159,000이며'의 '000이며'를 용어로 봐 19159만 숫자로 남았었다."""
+    rec = record("단일판매ㆍ공급계약체결")
+    bodies = bodies_for(rec, "1. 계약금액 | 다. 상기 계약 금액은 USD 19,159,000 이며, 수주일자 환율 적용")
+    assert V.body_check_v2("계약 금액 USD 19,159,000이며 단일판매ㆍ공급계약 체결을 공시했다 [1].", rec, bodies) == []

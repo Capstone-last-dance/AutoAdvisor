@@ -20,6 +20,14 @@ v1에서 본 문제와 v2에서 바꾼 것
 그대로 둔 것: 공식 summarize_records 흐름(1회 재작성 → 템플릿), 공식 check의 나머지 항목(3문장·출처 번호·평서문·
 모든 출처 인용·금지 표현·정정·철회·취소·연장·정정 상태·공시 주체·문맥 — 모두 제목 기준), 같은 모델·탐욕 디코딩.
 
+v2 첫 실행(코드 5c7e243, 12/4)에서 LLM 통과가 4건으로 떨어져 한 번 더 고쳤다(이 파일이 고친 판).
+- 프롬프트: 예시 출력의 '결정했고 … 이다'를 IR·계약 공시에도 따라 써서('결정했고' 41번) 예시를
+  '보통주식 1,000,000주, 소각 예정일 2024-05-20인 주식 소각 결정을 공시했다 [1].' 꼴로 바꿨다. 사실은 '항목명 값'으로
+  문장 앞에 두고 '~을 공시했다'로 끝낸다. 발췌에 없는 변화·비교와 발췌에 대한 설명('발췌했다')을 쓰지 말라는 규칙을 더했다.
+- 검사기: 단위 없는 숫자·시각 뒤 조사('13:15이며'), 두세 단위('6,480억 원'), '되었고·했으며' 같은 활용형, 숫자가 붙은
+  용어('3분기'·'1심'·'중도금1', 발췌에 그대로 있을 때), 로마자 조각('J.P.')을 처리한다. 칸 앞 항목 번호('4. 실시목적'의
+  4)는 값으로 치지 않는다.
+
 사용은 body_summary.py와 같다. --arms title,body_v2
 """
 from __future__ import annotations
@@ -38,23 +46,26 @@ MAX_NEW_TOKENS_V2 = 256
 SYSTEM_BODY_V2 = (
     "너는 한국 상장사 공시 목록을 요약하는 도우미다. 다음 규칙을 반드시 지켜라.\n"
     "1. 아래 번호가 붙은 공시의 제목과 '본문 발췌'에 적힌 사실만 쓴다. 발췌에 없는 이유·금액·결과·해석을 만들지 않는다.\n"
-    "2. 한국어 평서문으로 공시마다 한 문장씩, 모두 3문장 이하로 쓴다. 같은 종류의 공시는 한 문장으로 묶어도 된다.\n"
-    "3. 모든 문장은 근거 공시 번호로 끝낸다. 예: '자기주식 취득 결정을 공시했다 [1].'\n"
+    "2. 한국어 평서문으로 공시마다 한 문장씩, 모두 3문장 이하로 쓴다. 같은 종류의 공시는 한 문장으로 묶어도 된다. "
+    "사실은 '항목명 값' 꼴로 문장 앞에 두고, 문장은 '~을 공시했다'로 끝낸다.\n"
+    "3. 모든 문장은 근거 공시 번호로 끝낸다. 예: '처분예정주식 59,880주인 자기주식 처분 결정을 공시했다 [1].'\n"
     "4. 주가·가격 전망, 매수·매도 권유, 투자 의견, 좋다·나쁘다 같은 평가를 쓰지 않는다.\n"
-    "5. 모든 공시 번호를 한 번 이상 인용한다. 제목을 그대로 옮기지 말고 '~을 공시했다' 형태의 문장으로 쓴다.\n"
+    "5. 모든 공시 번호를 [1]부터 차례로 한 번 이상 인용한다. 제목을 그대로 옮기지 말고 '~을 공시했다' 형태로 쓴다.\n"
     "6. 정정 공시를 인용하면 문장에 '정정'을 쓴다.\n"
-    "7. 금액·수량·비율은 공시마다 가장 중요한 것 2개까지, 발췌의 항목명과 함께 발췌 표기 그대로 쓴다. "
-    "예: '처분예정주식 59,880주'. 단위를 바꾸거나 반올림하지 않는다.\n"
-    "8. 공시일은 쓰지 않는다(출처에 따로 표시된다). 본문의 날짜는 '행사일 2026-11-18'처럼 발췌의 항목명을 붙여 "
-    "발췌 표기 그대로 쓴다. 항목명 없이 날짜만 쓰지 않는다.\n"
-    "9. 요약만 출력한다. 머리말, 목록 기호, 설명을 붙이지 않는다.\n"
-    "10. 제목의 '종속회사의 주요경영사항'·'자회사의 주요경영사항'은 해당 회사가 주체임을 문장에 남긴다.\n\n"
+    "7. 금액·수량·비율·날짜는 공시마다 가장 중요한 것 2개까지만, 발췌의 항목명 바로 뒤에 발췌 표기 그대로 쓴다. "
+    "예: '처분예정주식 59,880주', '행사일 2026-11-18'. 단위를 바꾸거나 반올림하지 않는다. 항목명 없이 날짜·숫자만 "
+    "쓰지 않는다.\n"
+    "8. 공시일은 쓰지 않는다(출처에 따로 표시된다).\n"
+    "9. 발췌에 없는 변화(증가·감소)·비교·이유·평가를 쓰지 않고, 발췌에 대한 설명('발췌했다', '명시되지 않았다')도 "
+    "쓰지 않는다. 공시 종류는 제목의 말로 쓴다.\n"
+    "10. 요약만 출력한다. 머리말, 목록 기호, 설명을 붙이지 않는다.\n"
+    "11. 제목의 '종속회사의 주요경영사항'·'자회사의 주요경영사항'은 해당 회사가 주체임을 문장에 남긴다.\n\n"
     "예시 입력:\n[1] 공시일 2024-05-10 · 주식소각결정\n본문 발췌:\n1. 소각할 주식의 종류와 수 | 보통주식 (주) | 1,000,000\n"
     "7. 소각 예정일 | 2024-05-20\n"
     "[2] 공시일 2024-05-08 · [기재정정]유형자산양수결정\n본문 발췌:\n정정사유 | 양수 예정일 변경\n"
     "[3] 공시일 2024-05-08 · 자기주식처분결과보고서\n본문 발췌: (받지 못함)\n"
     "정정 공시: [2]. 이 번호를 인용하는 문장에는 '정정'을 쓴다.\n"
-    "예시 출력:\n보통주식 1,000,000주 소각을 결정했고 소각 예정일은 2024-05-20이다 [1]. "
+    "예시 출력:\n보통주식 1,000,000주, 소각 예정일 2024-05-20인 주식 소각 결정을 공시했다 [1]. "
     "유형자산 양수 결정 공시를 정정했다 [2]. 자기주식 처분 결과를 보고했다 [3].\n"
     "제목에 '정정'이 없는 공시를 정정했다고 쓰지 마라.\n"
     "(예시의 내용은 다른 요약에 쓰지 마라. 실제 입력의 공시만 요약한다.)"
@@ -79,17 +90,24 @@ DATE = re.compile(
     r"(?P<y1>\d{4})\s*[-.]\s*(?P<m1>\d{1,2})\s*[-.]\s*(?P<d1>\d{1,2})(?:\s*일(?!시|자|정|간))?" + _PARTICLES
     + r"|(?:(?P<y2>\d{4})\s*년\s*)?(?P<m2>\d{1,2})\s*월(?:\s*(?P<d2>\d{1,2})\s*일)?" + _PARTICLES
 )
-# 숫자 표현: 숫자 + (단위) + (조사). 뒤에 한글이 바로 이어지면 단위로 보지 않는다(3개최 → 3 + 개최).
-_UNITS = r"(?:%|원|주|억|만|천|명|개월|개|건|회차|회|차|배|년|월|일|시간|시|분|초|달러)"
+# 숫자 표현: 숫자 + (단위 1~3개: '억 원', '백만원') + (조사). 단위 없이 조사만 붙어도 된다('13:15이며').
+# 뒤에 한글이 바로 이어지면 단위·조사로 보지 않는다(3개최 → 3 + 개최).
+_UNITS = r"(?:%|원|주|억|만|천|백|명|개월|개|건|회차|회|차|배|년|월|일|시간|시|분|초|달러)"
 NUMBER_EXPR = re.compile(
-    r"\d[\d,]*(?:\.\d+)?(?:\s?" + _UNITS + _PARTICLES + r"(?![가-힣]))?")
+    r"\d[\d,]*(?:\.\d+)?(?:(?:\s?" + _UNITS + r"){1,3}" + _PARTICLES + r"(?![가-힣])|" + _PARTICLES + r"(?![가-힣]))?")
 _ENDINGS = sorted(
-    ["이었으며", "이었다", "하였으며", "하였다", "이며", "이고", "이다", "였다", "으로", "하여", "하며", "하고", "했고",
-     "했다", "한다", "된다", "되며", "되는", "되어", "될", "된", "한", "할", "인", "로", "에서", "에게", "을", "를", "이", "가",
+    ["되었으며", "되었고", "되었다", "되었음", "됐으며", "됐고", "됐다", "했으며", "했으나", "하였고", "였으며", "이었고",
+     "입니다", "됩니다", "합니다", "에서는", "으로는", "까지의", "에서의",
+     "이었으며", "이었다", "하였으며", "하였다", "이며", "이고", "이다", "였다", "으로", "하여", "하며", "하고", "했고",
+     "했다", "한다", "된다", "되며", "되는", "되어", "로는", "에는", "부터", "까지", "라는",
+     "될", "된", "한", "할", "인", "로", "에서", "에게", "을", "를", "이", "가",
      "은", "는", "의", "에", "와", "과", "도"], key=len, reverse=True)
 # 내용 없는 말만 더한다. '있다·없다·결정했다' 같은 주장은 넣지 않는다(본문·제목에서 찾아야 한다).
+# 떨어져 나온 조사·어미('(10%) 이며'), 수·양을 가리키는 한 글자 말도 넣는다.
 FUNCTION_WORDS_V2 = set(S._FUNCTION_WORDS) | {"것", "따른", "따라", "위한", "위해", "통해", "통한", "대해", "관한",
-                                              "이다", "제", "전", "후", "원", "인"}
+                                              "이다", "제", "전", "후", "원", "인", "이며", "이고", "부터", "까지",
+                                              "에서", "까지이며", "까지이다", "입니다", "각", "수", "중", "외", "시",
+                                              "주", "모두"}
 LABEL_STOP = {"공시", "관련", "관련공시", "관련내용", "사항", "내용", "기타", "참고", "구분", "비고", "해당", "여부", "단위",
               "합계", "주식"}
 # 표의 항목 머리: '5. 계약기간', '가. ', '(1)', '①', '-최근 사업연도말'
@@ -147,17 +165,37 @@ def word_forms(word: str) -> list[str]:
     return [f for f in dict.fromkeys(forms) if f]
 
 
+_TOKEN = re.compile(r"[0-9A-Za-z가-힣ㆍ·・]+")
+_UNIT_TAIL = re.compile(r"(?:" + _UNITS + r"){0,3}" + _PARTICLES)      # 단위·조사만 붙은 것은 용어가 아니다
+
+
+def _is_term(token: str) -> bool:
+    """숫자가 낱말의 일부인 말: '중도금1'(글자 뒤 숫자), '3분기'·'1심'(숫자 뒤 단위가 아닌 글자). '59,880주'는 아니다."""
+    if re.match(r"[^\d]+\d", token):
+        return True
+    m = re.fullmatch(r"\d+([가-힣A-Za-z]+)", token)
+    return bool(m) and not _UNIT_TAIL.fullmatch(m.group(1))
+
+
+def term_spans(text: str, title_norm: str, body_norm: str) -> list[tuple[int, int]]:
+    """제목·본문에 그대로 있는 숫자 붙은 용어의 위치. 낱말·숫자 검사에서 통째로 인정한다."""
+    return [(m.start(), m.end()) for m in _TOKEN.finditer(text)
+            if _is_term(m.group(0)) and (S._norm(m.group(0)) in body_norm or S._norm(m.group(0)) in title_norm)]
+
+
 def unsupported_words_v2(sentence: str, titles: str, bodies: str) -> list[str]:
-    text = NUMBER_EXPR.sub(" ", without_dates(S._CITE.sub(" ", sentence)))
+    text = without_dates(S._CITE.sub(" ", sentence))
     title, body = S._norm(titles), S._norm(bodies)
+    text = NUMBER_EXPR.sub(" ", _blank(text, term_spans(text, title, body)))
     missing = []
-    for raw in re.findall(r"[0-9A-Za-z가-힣ㆍ·・]+", text):
+    for raw in _TOKEN.findall(text):
         word = S._norm(raw)
         if not word:
             continue
         ok = False
         for form in word_forms(word):
-            if form in FUNCTION_WORDS_V2 or S._in_title(form, title) or (len(form) >= 2 and form in body):
+            if form in FUNCTION_WORDS_V2 or S._in_title(form, title) or (len(form) >= 2 and form in body) \
+                    or (re.fullmatch(r"[a-z]+", form) and form in body):      # 'J.P.' 같은 로마자 조각
                 ok = True
                 break
         if not ok:
@@ -208,10 +246,19 @@ def labels_for(lines: list[str], idx: int, hit) -> set[str]:
     return words
 
 
+_CELL_MARK = re.compile(r"(?:^|(?<=\|))(\s*(?:\d{1,2}\s*[.)]|\(\d{1,2}\)))(?!\d)")
+
+
+def values_only(text: str) -> str:
+    """칸 앞의 항목 번호('4. 실시목적', '(1)')를 같은 길이의 공백으로 지운다. 항목 번호는 값이 아니다
+    (12/4 v2 첫 실행 뒤 점검: '4분기'의 4가 '4. 실시목적'에 걸려 통과했다)."""
+    return _CELL_MARK.sub(lambda m: " " * len(m.group(1)), text)
+
+
 def _number_hits(n: str):
     def hit(cell: str) -> list[int]:
         out = []
-        for m in B.NUMBER.finditer(cell):
+        for m in B.NUMBER.finditer(values_only(cell)):
             if n in B.source_numbers(m.group(0)):
                 out.append(m.start())
         return out
@@ -282,11 +329,12 @@ def body_check_v2(summary: str, record: dict, bodies: dict[str, str]) -> list[st
                 problems.append(f"{kind} '{shown}': {head}")
 
         title_numbers = B.source_numbers(titles)
-        for m in B.NUMBER.finditer(undated):
+        valued = _blank(undated, term_spans(undated, title_norm, S._norm(body_text)))     # '3분기'의 3은 값이 아니다
+        for m in B.NUMBER.finditer(valued):
             for num in B.sentence_numbers(m.group(0)):
                 if num in title_numbers:
                     continue
-                found = [i for i, line in enumerate(lines) if num in B.source_numbers(line)]
+                found = [i for i, line in enumerate(lines) if num in B.source_numbers(values_only(line))]
                 if not found:
                     kind = NUMBER_NOT_IN_BODY
                 elif any(_near(undated, m.start(), m.end(), labels_for(lines, i, _number_hits(num)))
