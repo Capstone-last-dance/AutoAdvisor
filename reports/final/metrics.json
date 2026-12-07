@@ -1,0 +1,251 @@
+{
+  "classification": "C official gate evidence (2016-2025) and separate exploratory presentation NAV (2016-2026)",
+  "project_success": false,
+  "project_success_basis": "configs/prereg.yaml project_success=[G0,G1,G2]; G1 and G2 failed",
+  "g6_status": "not_calculated_daily_inputs_unavailable",
+  "kpi": [
+    {
+      "gate": "G0",
+      "kpi": "목표 비중 위반",
+      "value": "0건 (8판·520주)",
+      "threshold": "0건",
+      "verdict": "달성",
+      "note": "M8 off 판은 R-06 예외; B-07 positions"
+    },
+    {
+      "gate": "G1",
+      "kpi": "AUC 기준선 대비 개선",
+      "value": "-0.226%p",
+      "threshold": "≥ +3%p",
+      "verdict": "미달",
+      "note": "lift 2.677은 ≥2.0 충족"
+    },
+    {
+      "gate": "G2",
+      "kpi": "개인 행동 프록시 MDD 감소",
+      "value": "13.96%",
+      "threshold": "≥ 20%",
+      "verdict": "미달",
+      "note": "HAC t=-1.639; 기준 ≤−3"
+    },
+    {
+      "gate": "G3",
+      "kpi": "순위 IC 기준선 대비 개선",
+      "value": "-0.0043",
+      "threshold": "≥ +0.01",
+      "verdict": "미달",
+      "note": "평균 IC 0.0684는 ≥0.03 충족"
+    },
+    {
+      "gate": "G4",
+      "kpi": "코스피 종합 대비 연 초과수익",
+      "value": "-16.29%p",
+      "threshold": "≥ +3%p",
+      "verdict": "미달",
+      "note": "IR -1.026; MDD·2배 비용도 미달"
+    },
+    {
+      "gate": "G5",
+      "kpi": "RL − 버퍼 IR",
+      "value": "-0.035",
+      "threshold": "≥ +0.10",
+      "verdict": "미달",
+      "note": "대체 기준 회전율 비 0.782 > 0.7"
+    },
+    {
+      "gate": "G6",
+      "kpi": "h=1·5·20 거래 간격 비교",
+      "value": "",
+      "threshold": "보고 전용",
+      "verdict": "미산출",
+      "note": "전 거래일 U_t·피처 미인계; 주간 표본으로 대체하지 않음"
+    },
+    {
+      "gate": "G7",
+      "kpi": "M8·M9 적용 MDD 상대 감소",
+      "value": "-8.29%",
+      "threshold": "≥ 25%",
+      "verdict": "미달",
+      "note": "CAGR 양보 3.29%p > 허용 2%p"
+    }
+  ],
+  "g4_detail": {
+    "classification": "G4 benchmark replacement; fixed 2016-2025 v7 buffer_full",
+    "benchmark": "KOSPI composite price index",
+    "trading_days": 2446,
+    "weekly_samples": 519,
+    "first_fill": "2016-01-11",
+    "last_close": "2025-12-30",
+    "buffer_cagr": -0.07704543691763588,
+    "benchmark_cagr": 0.08583583025461028,
+    "annual_excess": -0.16288126717224616,
+    "ir": -1.0260093583812848,
+    "buffer_mdd": 0.6871119983696123,
+    "benchmark_mdd": 0.4389786736150936,
+    "double_cost_cagr": -0.15544051031180983,
+    "double_cost_annual_excess": -0.2412763405664201,
+    "checks": {
+      "annual_excess": false,
+      "ir": false,
+      "mdd": false,
+      "double_cost_excess": false
+    },
+    "passed": false,
+    "inputs_sha256": {
+      "reports\\20261118_B_buffer_wf\\daily_nav.csv": "76ce6bec71c0079474d06a7e24cf2bc41fe55874b1d61a078b436c19cfae53e8",
+      "reports\\20261118_B_buffer_wf\\weekly_excess.csv": "f9dc49eea79b4280ae188f0b6d90b38b9020a74f313aa912b17ca0a898e66fa3",
+      "reports\\20261123_C_c10_v7_final\\metrics.json": "75de8a5ec7306446dcfd3d0928b6093236d09368838225a62ec369f6431e9fbe",
+      "reports\\20261123_C_c10_v7_final\\double_cost_nav.csv": "b1d754523f868331414e682eff62702c1e05ccef43adc2ba35f56a5b8cb7ce01",
+      "reports\\20261201_C_c12_dec39_v2\\daily_nav_chained.csv": "a95974746f23b791fd01488298f502681a556abac1f3c6a41b0526f404739f8b",
+      "reports\\20261201_C_c12_dec39_v2\\metrics.json": "f90b339ac43aefe199dab073746a577549b601c63456734c4aade206f3a2c375"
+    }
+  },
+  "presentation_performance": {
+    "nw_cap": {
+      "2016_2025": {
+        "start": "2016-01-11",
+        "end": "2025-12-30",
+        "trading_days": 2446,
+        "cumulative_return": 0.7332584090595216,
+        "cagr": 0.058300438628658746,
+        "mdd": 0.16405500885400126,
+        "sharpe_vs_cd91": 0.510871640443991,
+        "final_nav": 1.7332584090595216,
+        "annual_turnover": 3.225607118580211
+      },
+      "2026": {
+        "start": "2026-01-05",
+        "end": "2026-11-27",
+        "trading_days": 220,
+        "cumulative_return": 0.04487164423562451,
+        "cagr": 0.051564061677959794,
+        "mdd": 0.12104372740812297,
+        "sharpe_vs_cd91": 0.2115631844582657,
+        "final_nav": 1.0448716442356245
+      },
+      "chained": {
+        "start": "2016-01-11",
+        "end": "2026-11-27",
+        "trading_days": 2666,
+        "cumulative_return": 0.811032563759245,
+        "cagr": 0.05774291872076809,
+        "mdd": 0.16405500885400126,
+        "sharpe_vs_cd91": 0.4475179874509449,
+        "final_nav": 1.811032563759245
+      }
+    },
+    "ew_kospi": {
+      "2016_2025": {
+        "start": "2016-01-11",
+        "end": "2025-12-30",
+        "trading_days": 2446,
+        "cumulative_return": 0.9246070285020849,
+        "cagr": 0.0697799162487851,
+        "mdd": 0.5060884634488023,
+        "sharpe_vs_cd91": 0.35403560226155467,
+        "final_nav": 1.9246070285020849
+      },
+      "2026": {
+        "start": "2026-01-05",
+        "end": "2026-11-27",
+        "trading_days": 220,
+        "cumulative_return": -0.10693129722846983,
+        "cagr": -0.12150185044668904,
+        "mdd": 0.31578726814431135,
+        "sharpe_vs_cd91": -0.3823934898776606,
+        "final_nav": 0.8930687027715302
+      },
+      "chained": {
+        "start": "2016-01-11",
+        "end": "2026-11-27",
+        "trading_days": 2666,
+        "cumulative_return": 0.7188063022893263,
+        "cagr": 0.052530050752776614,
+        "mdd": 0.5060884634488023,
+        "sharpe_vs_cd91": 0.2521667179362532,
+        "final_nav": 1.7188063022893263
+      }
+    },
+    "kospi": {
+      "2016_2025": {
+        "start": "2016-01-11",
+        "end": "2025-12-30",
+        "trading_days": 2446,
+        "cumulative_return": 1.2240241920162127,
+        "cagr": 0.08583583025461028,
+        "mdd": 0.4389786736150936,
+        "sharpe_vs_cd91": 0.43706171830474644,
+        "final_nav": 2.2240241920162127
+      },
+      "2026": {
+        "start": "2026-01-05",
+        "end": "2026-11-27",
+        "trading_days": 220,
+        "cumulative_return": 0.10278361061756303,
+        "cagr": 0.11858942897350011,
+        "mdd": 0.48461416087464537,
+        "sharpe_vs_cd91": 0.4377746948705148,
+        "final_nav": 1.102783610617563
+      },
+      "chained": {
+        "start": "2016-01-11",
+        "end": "2026-11-27",
+        "trading_days": 2666,
+        "cumulative_return": 1.4526174285724474,
+        "cagr": 0.08850198248997443,
+        "mdd": 0.48461416087464537,
+        "sharpe_vs_cd91": 0.38227497592911697,
+        "final_nav": 2.4526174285724474
+      }
+    },
+    "kospi_cash_mix": {
+      "2016_2025": {
+        "start": "2016-01-11",
+        "end": "2025-12-30",
+        "trading_days": 2446,
+        "cumulative_return": 0.5999357228634927,
+        "cagr": 0.049609455975488714,
+        "mdd": 0.17760996011318764,
+        "sharpe_vs_cd91": 0.43706171830474827,
+        "final_nav": 1.5999357228634927
+      },
+      "2026": {
+        "start": "2026-01-05",
+        "end": "2026-11-27",
+        "trading_days": 220,
+        "cumulative_return": 0.0874124303150059,
+        "cagr": 0.10074826227993783,
+        "mdd": 0.16839260341975015,
+        "sharpe_vs_cd91": 0.43777469487051823,
+        "final_nav": 1.087412430315006
+      },
+      "chained": {
+        "start": "2016-01-11",
+        "end": "2026-11-27",
+        "trading_days": 2666,
+        "cumulative_return": 0.7397899927467864,
+        "cagr": 0.053737979486049525,
+        "mdd": 0.17760996011318764,
+        "sharpe_vs_cd91": 0.40062497914681494,
+        "final_nav": 1.7397899927467864
+      }
+    }
+  },
+  "inputs_sha256": {
+    "reports/20261118_B_buffer_wf/metrics.json": "948c20a927d5816076ce540cf82882fbd76ec029bf59888036c95f197b387df9",
+    "reports/20261123_C_g1g3_v7_final/metrics.json": "3ea93f056ddbcd57a342fbda0680d46306030f39486383d53ceb95f787fbe28f",
+    "reports/20261123_C_g2_v7_final/metrics.json": "6c6c77423fe3bc975c52fa897de69a427be9874c8984000b253da9d0efcec36c",
+    "reports/20261118_C_g7_v7_check/metrics.json": "40662c3903de545d6ed7784725f15fb201874063aa4c81fe738b51cee2658ca1",
+    "reports/20261123_C_c10_v7_final/periods.csv": "2c38595fa334ffa04b18048323e5cb6b5ab956de8424086cbd66917c7a983e7b",
+    "reports/20261201_C_c12_dec39_v2/metrics.json": "f90b339ac43aefe199dab073746a577549b601c63456734c4aade206f3a2c375",
+    "reports/20261201_C_c12_dec39_v2/daily_nav_chained.csv": "a95974746f23b791fd01488298f502681a556abac1f3c6a41b0526f404739f8b",
+    "configs/prereg.yaml": "26a90394ae818609395cd0574ddd0b28989bf2ddef33a9f5a967de33d39ecd01"
+  },
+  "source_git_commits": {
+    "c10": "b368dee21ad8011bca99c0bc3ca6bf0d18e7c915",
+    "g1g3": "cf91fa8cb41c0b0b7168dd72fd730fdb8ab4435b\ndirty: True",
+    "g2": "cf91fa8cb41c0b0b7168dd72fd730fdb8ab4435b",
+    "g7": "131415bb4eeae7be25e86aa94d747c2fbb806ed5",
+    "c12": "b0a30e61153c06d49bb2105a245e22be992db29d"
+  }
+}
