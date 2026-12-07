@@ -1,0 +1,34 @@
+{
+  "status": "preliminary_descriptive_not_G1_G3_official",
+  "run_date": "2026-12-07",
+  "last_available_market_close": "2026-12-04",
+  "signal_start": "2026-01-02",
+  "signal_end": "2026-10-30",
+  "signal_days": 44,
+  "signal_rows": 21046,
+  "usable_rows": 21043,
+  "missing_label_rows": 3,
+  "missing_counts": {
+    "entry_halted": 9
+  },
+  "crash_prevalence": 0.29107066482915933,
+  "model_auc": 0.5538095055692206,
+  "lift_at_10pct": 1.3794176460405088,
+  "rank_ic": {
+    "mean_ic": 0.06617408698907146,
+    "hac_t_statistic": 2.1118429430633907,
+    "signal_days_used": 44,
+    "signal_days_undefined": 0,
+    "missing_pairs": 0
+  },
+  "inputs_sha256": {
+    "signals": "80e4b3d58425211e673e16060e69000a7a1bc9c566766ed5983099f4e007eedf",
+    "prices": "8d6719be0b2f670763bf50a45a88781d3fb06687fe976d1335c52c12fcf25053",
+    "status": "7422a3dc11f711a08671bec5032df1bbefc96fec90f1509eb1210680fbf641a6",
+    "universe": "2fea071f683421bee45c0c50b0eb31ee66d22f0f8f9770f1841d8c64af78dcf9",
+    "index": "653c529873c76a674292ec1b9b592a912cdfe35a9cbb4bf5de2069f90a9bd21e",
+    "delisted": "b3132333cd8c2228347e94e9b067502c7dbe5adbd2c522cf7ab8db97bf3c30cb",
+    "delisted_reused": "a73192de4525b05e626bd24bff5dc30e205546d6ed963bbaf5f9c1ff7ce80a25",
+    "prereg": "26a90394ae818609395cd0574ddd0b28989bf2ddef33a9f5a967de33d39ecd01"
+  }
+}
