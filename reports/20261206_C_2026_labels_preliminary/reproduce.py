@@ -18,13 +18,17 @@ from src.common.guards import DataAccessPolicy
 parser = argparse.ArgumentParser(description="2026 확정 라벨의 C 기술 지표 확인")
 parser.add_argument("--input-root", type=Path, required=True,
                     help="A 신호와 공용 data/processed 파일이 있는 저장소 경로")
+parser.add_argument("--data-dir", type=Path,
+                    help="버전 고정된 공용 parquet 디렉터리 (기본: input-root/data/processed)")
+parser.add_argument("--signals", type=Path,
+                    help="A-08 최종 2026 신호 파일 (기본: input-root/data/interim/A08...)")
 parser.add_argument("--output", type=Path, required=True,
                     help="결과를 쓸 빈 디렉터리")
 parser.add_argument("--run-date", type=date.fromisoformat, default=date(2026, 12, 6))
 args = parser.parse_args()
 ROOT = args.input_root.resolve()
-DATA = ROOT / "data" / "processed"
-SIGNALS = ROOT / "data" / "interim" / "A08_final2026_signals_20261130" / "wf_20261130_A_final2026.parquet"
+DATA = args.data_dir.resolve() if args.data_dir else ROOT / "data" / "processed"
+SIGNALS = args.signals.resolve() if args.signals else ROOT / "data" / "interim" / "A08_final2026_signals_20261130" / "wf_20261130_A_final2026.parquet"
 OUT = args.output.resolve()
 OUT.mkdir(parents=True, exist_ok=True)
 if any(OUT.iterdir()):
