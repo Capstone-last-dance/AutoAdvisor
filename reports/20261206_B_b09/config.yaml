@@ -1,6 +1,6 @@
 run_id: 20261206_B_b09
 made_by: src/portfolio/b09_report.py
-made: '2026-12-06'
+made: '2026-12-07'
 label: 탐색 (R-15). KPI 판정에 쓰지 않는다
 source:
   run_id: 20261130_B_nwcap
@@ -17,7 +17,24 @@ periods:
   split_year: 2020
 cash: CD 91일물 (FRED IR3TIB01KRM156N 월평균, cd91_monthly.csv), 연율을 달력일로 복리
 same_exposure_weight: 구간마다 nw_cap positions의 1 − CASH 평균
-drawdown_episode: 0.15
+bear_markets:
+  rule: 코스피 종합이 고점에서 20% 넘게 내린 구간, 고점일 → 저점일 종가
+  depth: 0.2
+  lookback_trading_days: 250
+  windows:
+  - name: 2018 하락장
+    peak: '2018-01-29'
+    trough: '2019-01-03'
+  - name: 2020 코로나 폭락
+    peak: '2020-01-22'
+    trough: '2020-03-19'
+  - name: 2021~2022 하락장
+    peak: '2021-07-06'
+    trough: '2022-09-30'
+  - name: 2026 하락장
+    peak: '2026-06-22'
+    trough: '2026-11-25'
+  changed: 2026-12-07 사용자 요청. 12/6판은 동일가중 코스피가 15% 이상 내린 구간
 c12_table:
   nw_cap:
     '2016_2025': 0.7333

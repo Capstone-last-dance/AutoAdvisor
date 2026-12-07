@@ -20,8 +20,11 @@ r"""B-09 탐색 리포트의 표·그림 (B 소유). 결과는 '탐색'이고 KP
 B가 더한 표 (C-12에 없음)
 - 동일가중 코스피 + CD 91일물 혼합판 (같은 w).
 - 나눈 구간: 2016~2025 경로를 2020년 마지막 거래일에서 나눈다. 2021~2025는 그날 종가 = 1에서 잰다.
-- 하락 구간: 이은 동일가중 코스피가 고점에서 15% 이상 내린 구간(고점 → 저점)마다 판별 수익률
-  (explore/b09/goal_screen.py와 같은 정의).
+- 하락장: 코스피 종합이 고점에서 20% 넘게 내린 구간(고점일 → 저점일 종가, BEAR_MARKETS)마다 판별 수익률과
+  구간 안 최대 낙폭. 날짜가 이은 코스피 종합 경로의 고점·저점이고 20% 넘게 내렸는지 확인하고, 아니면 멈춘다.
+  2026-12-07 사용자 요청으로 12/6판의 '이은 동일가중 코스피가 고점에서 15% 이상 내린 구간'
+  (explore/b09/goal_screen.py 정의)에서 바꿨다. 12/6판은 2026 구간이 동일가중 고점(4/29)에서 시작해,
+  코스피 종합이 오른 4/29~6/22까지 하락 구간에 넣었다.
 - 노출: 신호일별 E·E_RL·E_M8 (e_path.csv) 요약과 평균 주식 비중.
 
 실행 (저장소 루트): python -m src.portfolio.b09_report [--overwrite]
@@ -58,7 +61,17 @@ NAV_FILES = {"2016_2025": "nav_daily_2016_2025.csv", "2026": "nav_daily_2026.csv
 POS_FILES = {"2016_2025": "positions/nw_cap_2016_2025.parquet", "2026": "positions/nw_cap_2026.parquet"}
 INPUT_FILES = (*NAV_FILES.values(), *POS_FILES.values(), "e_path.csv", "cd91_monthly.csv")
 SPLIT_YEAR = 2020  # 2016~2025를 이 해 마지막 거래일에서 나눈다
-DD_EPISODE = 0.15  # 하락 구간: 동일가중 코스피가 고점에서 이만큼 이상 내린 구간
+BEAR_DEPTH = 0.20  # 하락장: 코스피 종합이 고점에서 이만큼 넘게 내린 구간
+BEAR_LOOKBACK = 250  # 하락장 고점은 그 앞 이 거래일 수 안에서도 가장 높아야 한다 (중간 반등의 고점이 아님)
+# 코스피 종합 하락장 (이름, 고점일, 저점일). 2026-12-07 사용자 요청 ("6월부터 하락장 같던데").
+# 2018 하락장과 2020 코로나 폭락은 따로 본다 (2019-01-03 저점 뒤 반등). 고점을 되찾을 때까지를 한 구간으로 보면
+# 2018-01-29 → 2020-03-19가 한 구간이다. 2026은 7/30 → 9/23 반등이 6/22 고점을 넘지 못해 한 하락장으로 본다.
+BEAR_MARKETS = (
+    ("2018 하락장", "2018-01-29", "2019-01-03"),
+    ("2020 코로나 폭락", "2020-01-22", "2020-03-19"),
+    ("2021~2022 하락장", "2021-07-06", "2022-09-30"),
+    ("2026 하락장", "2026-06-22", "2026-11-25"),
+)
 GENERATED = ("metrics.json", "config.yaml", "git_commit.txt", "tables", "figures")  # 이 코드가 쓰는 것 (report.md 제외)
 
 NAMES = {  # 판 → 표 이름
@@ -159,22 +172,32 @@ def split_year_end(nav: pd.Series, year: int = SPLIT_YEAR) -> tuple[pd.Series, p
     return nav.loc[:cut], nav.loc[cut:]
 
 
-def drawdown_episodes(path: pd.Series, depth: float = DD_EPISODE) -> list[tuple[pd.Timestamp, pd.Timestamp, float]]:
-    """고점에서 depth 이상 내린 구간마다 (고점일, 저점일, 낙폭). explore/b09/goal_screen.py와 같은 정의."""
-    dd = 1.0 - path / path.cummax()
-    out, i, peak = [], 0, path.index[0]
-    while i < len(path):
-        if dd.iloc[i] == 0:
-            peak = path.index[i]
-            i += 1
-            continue
-        j = i
-        while j < len(path) and dd.iloc[j] > 0:
-            j += 1
-        win = dd.iloc[i:j]
-        if win.max() >= depth:
-            out.append((peak, win.idxmax(), float(win.max())))
-        i = j
+def bear_markets(paths: Mapping[str, pd.Series], windows: Sequence[tuple[str, str, str]] = BEAR_MARKETS,
+                 depth: float = BEAR_DEPTH, lookback: int = BEAR_LOOKBACK) -> list[dict[str, Any]]:
+    """코스피 종합 하락장마다 판별 수익률(고점일 → 저점일 종가)과 구간 안 최대 낙폭 (손실 크기, 양수).
+    고점일이 그 앞 lookback 거래일과 구간 안에서 코스피 종합이 가장 높은 날이고, 저점일이 구간 안에서 가장 낮은
+    날이며, depth 넘게 내렸는지 확인한다. 아니면 멈춘다."""
+    k = paths["kospi"]
+    out = []
+    for name, a, b in windows:
+        peak, trough = pd.Timestamp(a), pd.Timestamp(b)
+        if peak not in k.index or trough not in k.index or not peak < trough:
+            raise ValueError(f"{name}: 고점일·저점일이 코스피 종합 거래일이 아니거나 순서가 틀렸다")
+        win = k.loc[peak:trough]
+        if win.idxmax() != peak or k.loc[:peak].iloc[-lookback:].idxmax() != peak:
+            raise ValueError(f"{name}: {a}은 코스피 종합 고점이 아니다")
+        if win.idxmin() != trough:
+            raise ValueError(f"{name}: {b}은 구간 안 코스피 종합 저점이 아니다")
+        fall = float(win.iloc[-1] / win.iloc[0] - 1.0)
+        if fall > -depth:
+            raise ValueError(f"{name}: 코스피 종합 하락 {fall:.1%}가 {depth:.0%}에 못 미친다")
+        returns, mdd = {}, {}
+        for n, p in paths.items():
+            w = p.loc[peak:trough]
+            returns[n] = float(w.iloc[-1] / w.iloc[0] - 1.0)
+            mdd[n] = m5.max_drawdown(w.to_numpy())
+        out.append({"name": name, "peak": a, "trough": b, "kospi_drawdown": -fall,
+                    "returns": returns, "mdd_in_window": mdd})
     return out
 
 
@@ -218,13 +241,10 @@ def compute(src: Path = SRC, verify: bool = True) -> dict[str, Any]:
         row["2021_2025"] = stats([late], cd, False)[0]
         table[name] = row
     check = c12_check(table)
-    episodes = []
-    for peak, trough, depth in drawdown_episodes(paths["ew_kospi"]):
-        episodes.append({"peak": str(peak.date()), "trough": str(trough.date()), "ew_kospi_drawdown": depth,
-                         "returns": {name: float(p.asof(trough) / p.asof(peak) - 1.0) for name, p in paths.items()}})
+    bears = bear_markets(paths)
     e = pd.read_csv(src / "e_path.csv", parse_dates=["date"])
     sha = {f: t7rl.sha256(src / f) for f in INPUT_FILES}
-    return {"table": table, "paths": paths, "weights": weights, "c12_check": check, "episodes": episodes,
+    return {"table": table, "paths": paths, "weights": weights, "c12_check": check, "bear_markets": bears,
             "exposure": exposure_summary(e, weights), "e_path": e, "segments": series, "source_sha256": sha}
 
 
@@ -259,11 +279,13 @@ def performance_frame(table: Mapping[str, Mapping[str, Mapping[str, Any]]]) -> p
                          else c.map({n: i for i, n in enumerate(NAMES)})).reset_index(drop=True)
 
 
-def episodes_frame(episodes: Sequence[Mapping[str, Any]]) -> pd.DataFrame:
+def bear_frame(bears: Sequence[Mapping[str, Any]]) -> pd.DataFrame:
     rows = []
-    for k, ep in enumerate(episodes, 1):
-        row = {"episode": k, "peak": ep["peak"], "trough": ep["trough"], "ew_kospi_drawdown": ep["ew_kospi_drawdown"]}
-        row.update({f"return_{n}": ep["returns"][n] for n in NAMES})
+    for k, b in enumerate(bears, 1):
+        row = {"bear": k, "name": b["name"], "peak": b["peak"], "trough": b["trough"],
+               "kospi_drawdown": b["kospi_drawdown"]}
+        row.update({f"return_{n}": b["returns"][n] for n in NAMES})
+        row.update({f"mdd_in_window_{n}": b["mdd_in_window"][n] for n in NAMES})
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -460,7 +482,10 @@ def config(made: str) -> dict[str, Any]:
                     "split_year": SPLIT_YEAR},
         "cash": "CD 91일물 (FRED IR3TIB01KRM156N 월평균, cd91_monthly.csv), 연율을 달력일로 복리",
         "same_exposure_weight": "구간마다 nw_cap positions의 1 − CASH 평균",
-        "drawdown_episode": DD_EPISODE,
+        "bear_markets": {"rule": "코스피 종합이 고점에서 20% 넘게 내린 구간, 고점일 → 저점일 종가",
+                         "depth": BEAR_DEPTH, "lookback_trading_days": BEAR_LOOKBACK,
+                         "windows": [{"name": n, "peak": a, "trough": b} for n, a, b in BEAR_MARKETS],
+                         "changed": "2026-12-07 사용자 요청. 12/6판은 동일가중 코스피가 15% 이상 내린 구간"},
         "c12_table": C12_TABLE, "c12_tolerance": C12_TOL,
         "nw_cap": {"model_id": t7nw.MODEL_ID, "holdings": t7nw.N, "exit_rank_greater_than": t7nw.N + t7nw.BAND,
                    "rebalance_every_weeks": t7nw.EVERY, "constructor": t7nw.CONSTRUCTOR,
@@ -477,21 +502,21 @@ def write(res: Mapping[str, Any], out: Path, commit: str, made: str) -> list[str
     _write_text(out / "git_commit.txt", commit)
     _write_text(out / "config.yaml", yaml.safe_dump(config(made), allow_unicode=True, sort_keys=False))
     _write_csv(performance_frame(res["table"]), out / "tables" / "performance.csv")
-    _write_csv(episodes_frame(res["episodes"]), out / "tables" / "drawdown_episodes.csv")
+    _write_csv(bear_frame(res["bear_markets"]), out / "tables" / "bear_markets.csv")
     _write_csv(exposure_frame(res["exposure"]), out / "tables" / "exposure.csv")
     _write_csv(nav_frame(res["paths"]), out / "tables" / "daily_nav_chained.csv")
-    bands = [(pd.Timestamp(ep["peak"]), pd.Timestamp(ep["trough"])) for ep in res["episodes"]]
+    bands = [(pd.Timestamp(b["peak"]), pd.Timestamp(b["trough"])) for b in res["bear_markets"]]
     fig_nav_drawdown({n: res["paths"][n] for n in COLORS}, bands,
                      "nw_cap과 비교 기준: 누적 NAV와 낙폭 (2016-01 ~ 2026-11)",
-                     "현금 CD 91일물. 2016~2025와 2026은 각각 현금에서 시작해 이었다. 회색 띠는 동일가중 코스피가 "
-                     "고점에서 15% 이상 내린 구간이다.", out / "figures" / "nav_drawdown.png", x_pad_days=120)
+                     "현금 CD 91일물. 2016~2025와 2026은 각각 현금에서 시작해 이었다. 회색 띠는 코스피 종합이 "
+                     "고점에서 20% 넘게 내린 하락장이다.", out / "figures" / "nav_drawdown.png", x_pad_days=120)
     p26 = {n: res["segments"][n]["2026"] for n in COLORS}
     bands26 = [(a, b) for a, b in bands if b >= p26["nw_cap"].index[0]]
     fig_nav_drawdown(p26, bands26, "2026년: 누적 NAV와 낙폭 (1/5 ~ 11/27)",
                      "현금 CD 91일물. nw_cap은 첫 체결 비용 포함, 비교 기준은 비용 없음.",
                      out / "figures" / "nav_2026.png", x_pad_days=8, year_ticks=False)
     fig_exposure(res["e_path"], res["exposure"], out / "figures" / "exposure.png")
-    files = ["config.yaml", "git_commit.txt", "tables/performance.csv", "tables/drawdown_episodes.csv",
+    files = ["config.yaml", "git_commit.txt", "tables/performance.csv", "tables/bear_markets.csv",
              "tables/exposure.csv", "tables/daily_nav_chained.csv", "figures/nav_drawdown.png", "figures/nav_2026.png",
              "figures/exposure.png"]
     metrics = {
@@ -499,7 +524,7 @@ def write(res: Mapping[str, Any], out: Path, commit: str, made: str) -> list[str
         "source": {"run_id": t7nw.SEED_RUN_ID, "sha256": res["source_sha256"]},
         "definitions": "src/portfolio/b09_report.py 머리말 (C-12 공식 계산과 같은 정의)",
         "equity_weight": res["weights"], "strategies": {n: {"name": NAMES[n], **res["table"][n]} for n in NAMES},
-        "c12_check": res["c12_check"], "drawdown_episodes": res["episodes"], "exposure": res["exposure"],
+        "c12_check": res["c12_check"], "bear_markets": res["bear_markets"], "exposure": res["exposure"],
         "files": files,
     }
     _write_text(out / "metrics.json", json.dumps(metrics, ensure_ascii=False, indent=1) + "\n")

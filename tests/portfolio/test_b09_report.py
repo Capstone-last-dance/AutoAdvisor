@@ -1,4 +1,4 @@
-"""B-09 탐색 리포트의 표·그림 (src/portfolio/b09_report.py): C-12와 같은 지표 정의, 혼합판, 나눈 구간, 하락 구간, 출력."""
+"""B-09 탐색 리포트의 표·그림 (src/portfolio/b09_report.py): C-12와 같은 지표 정의, 혼합판, 나눈 구간, 코스피 하락장, 출력."""
 from __future__ import annotations
 
 import json
@@ -49,13 +49,24 @@ def test_mix_is_daily_fixed_weight_with_cd91():
         rep.mix(px, _cd(), 1.2)
 
 
-def test_split_year_end_and_drawdown_episodes():
+def test_split_year_end_and_bear_markets():
     days = pd.DatetimeIndex(["2020-12-29", "2020-12-30", "2021-01-04", "2021-01-05"]).as_unit("ns")
     early, late = rep.split_year_end(pd.Series([1.0, 1.1, 1.2, 1.3], index=days))
     assert early.index[-1] == late.index[0] == pd.Timestamp("2020-12-30") and len(early) == 2 and len(late) == 3
-    # 고점 1.2에서 0.9(−25%)는 하락 구간, 1.3에서 1.2(−7.7%)는 아니다
-    p = pd.Series([1.0, 1.2, 0.9, 1.3, 1.2, 1.4], index=_days("2026-01-05", 6))
-    assert rep.drawdown_episodes(p, 0.15) == [(p.index[1], p.index[2], pytest.approx(0.25))]
+    # 코스피 종합 고점 1.25(4번째 날) → 저점 0.9(6번째 날) −28% 하락장. nw_cap은 1.0 → 0.95, 구간 안 최대 낙폭 8%
+    idx = _days("2026-01-05", 8)
+    paths = {"kospi": pd.Series([1.0, 1.1, 1.2, 1.25, 1.0, 0.9, 1.0, 1.3], index=idx),
+             "nw_cap": pd.Series([1.0, 1.0, 1.0, 1.0, 0.92, 0.95, 0.96, 1.0], index=idx)}
+    d = [str(x.date()) for x in idx]
+    b = rep.bear_markets(paths, (("t", d[3], d[5]),), depth=0.20, lookback=3)
+    assert b[0]["kospi_drawdown"] == pytest.approx(0.28) and b[0]["returns"]["kospi"] == pytest.approx(-0.28)
+    assert b[0]["returns"]["nw_cap"] == pytest.approx(-0.05) and b[0]["mdd_in_window"]["nw_cap"] == pytest.approx(0.08)
+    with pytest.raises(ValueError, match="고점이 아니다"):  # 구간 안에 더 높은 날이 있다
+        rep.bear_markets(paths, (("t", d[2], d[5]),), depth=0.20, lookback=3)
+    with pytest.raises(ValueError, match="저점이 아니다"):  # 구간 안에 더 낮은 날이 있다
+        rep.bear_markets(paths, (("t", d[3], d[6]),), depth=0.20, lookback=3)
+    with pytest.raises(ValueError, match="못 미친다"):
+        rep.bear_markets(paths, (("t", d[3], d[5]),), depth=0.30, lookback=3)
 
 
 def test_reproduces_c12_table_on_committed_bundle():
@@ -66,7 +77,11 @@ def test_reproduces_c12_table_on_committed_bundle():
     for name, checks in res["c12_check"].items():
         for key, c in checks.items():
             assert abs(c["diff"]) <= rep.C12_TOL[key], (name, key)
-    assert [e["trough"] for e in res["episodes"]] == ["2020-03-19", "2022-10-13", "2026-11-23"]
+    bears = res["bear_markets"]  # 코스피 종합 하락장 4번 (12/7). 날짜 확인을 통과해야 한다
+    assert [(b["peak"], b["trough"]) for b in bears] == [("2018-01-29", "2019-01-03"), ("2020-01-22", "2020-03-19"),
+                                                         ("2021-07-06", "2022-09-30"), ("2026-06-22", "2026-11-25")]
+    assert [b["kospi_drawdown"] for b in bears] == pytest.approx([0.233, 0.357, 0.348, 0.485], abs=5e-4)
+    assert [b["returns"]["nw_cap"] for b in bears] == pytest.approx([-0.090, -0.099, -0.082, -0.056], abs=5e-4)
 
 
 def test_c12_check_stops_on_difference():
@@ -82,7 +97,7 @@ def test_main_writes_only_generated_files(tmp_path):
     (out / "report.md").write_text("본문", encoding="utf-8")
     rep.main(["--out", str(out)])
     m = json.loads((out / "metrics.json").read_text(encoding="utf-8"))
-    assert set(m["strategies"]) == set(rep.NAMES) and len(m["drawdown_episodes"]) == 3
+    assert set(m["strategies"]) == set(rep.NAMES) and len(m["bear_markets"]) == len(rep.BEAR_MARKETS)
     for f in m["files"]:
         assert (out / f).stat().st_size > 0
     perf = pd.read_csv(out / "tables" / "performance.csv")
