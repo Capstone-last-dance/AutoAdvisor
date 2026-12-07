@@ -106,7 +106,7 @@ def assemble() -> tuple[dict, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
 
 
 def write(out: Path) -> None:
-    if out.exists() and any(p.name != ".gitkeep" for p in out.iterdir()):
+    if out.exists() and any(p.name not in {".gitkeep", "README.md"} for p in out.iterdir()):
         raise FileExistsError(f"Will not overwrite final reports: {out}")
     record, kpi, nav, periods = assemble()
     out.mkdir(parents=True, exist_ok=True)
