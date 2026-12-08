@@ -121,6 +121,26 @@ def word_misses(report: list[dict]) -> Counter:
     return counts
 
 
+def _gib(n: int | None) -> float | None:
+    return None if n is None else round(n / 2**30, 2)
+
+
+def meta_from_report(folder: Path, date: str, arm: str) -> dict:
+    """실행 기록(run_meta.json)이 없는 판의 기록을 판별 보고서에서 되살린다.
+
+    실행 기록은 모든 판이 끝난 뒤에 쓰이므로, 뒤 판을 돌리다 프로세스가 꺼지면 앞 판 출력만 남는다
+    (11/27 제목판·v1). 시간과 호출(시도별 초: 생성+검사)만 보고서에 있고, 토큰·VRAM·코드 커밋은 None이다.
+    """
+    report = json.loads((folder / arm / f"{date}.report.json").read_text(encoding="utf-8"))
+    output = folder / arm / f"{date}.jsonl"
+    calls = [{"sec": a["sec"]} for row in report["records"] for a in row["attempts"]]
+    return {"date": report["date"], "input": report["input"], "input_sha256": None, "excerpts_sha256": None,
+            "code_commit": None, "git_dirty": None, "from_report": True,
+            "arms": {arm: {"seconds": report["seconds"], "output_sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
+                           "max_new_tokens": report["max_new_tokens"], "calls": calls,
+                           "max_memory_allocated": None, "max_memory_reserved": None}}}
+
+
 def arm_stats(records: list[dict], report: list[dict], meta: dict, inputs: list[dict]) -> dict:
     methods = Counter(r["method"] for r in report)
     accepted = [(rec, row, full) for rec, row, full in zip(records, report, inputs) if row["method"] in LLM_METHODS]
@@ -132,6 +152,7 @@ def arm_stats(records: list[dict], report: list[dict], meta: dict, inputs: list[
                        and all(p.startswith(B.BODY_WORD) for p in row["attempts"][0]["problems"])]
     calls = meta["calls"]
     limit = meta.get("max_new_tokens", S.MAX_NEW_TOKENS)      # v1 실행 기록에는 판별 한도가 없다(모두 160)
+    tokens = bool(calls) and "in_tokens" in calls[0]          # 실행 기록 없이 되살린 판에는 토큰이 없다
     return {
         "methods": dict(sorted(methods.items())),
         "with_disclosures": sum(row["n_sources"] > row["n_news"] for row in report),
@@ -149,12 +170,12 @@ def arm_stats(records: list[dict], report: list[dict], meta: dict, inputs: list[
         "seconds": meta["seconds"],
         "calls": len(calls),
         "sec_per_call_median": round(statistics.median(c["sec"] for c in calls), 2) if calls else None,
-        "in_tokens_median": statistics.median(c["in_tokens"] for c in calls) if calls else None,
-        "in_tokens_max": max((c["in_tokens"] for c in calls), default=None),
+        "in_tokens_median": statistics.median(c["in_tokens"] for c in calls) if tokens else None,
+        "in_tokens_max": max(c["in_tokens"] for c in calls) if tokens else None,
         "max_new_tokens": limit,
-        "out_tokens_at_limit": sum(c["out_tokens"] >= limit - 2 for c in calls),
-        "max_memory_allocated_gib": round(meta["max_memory_allocated"] / 2**30, 2),
-        "max_memory_reserved_gib": round(meta["max_memory_reserved"] / 2**30, 2),
+        "out_tokens_at_limit": sum(c["out_tokens"] >= limit - 2 for c in calls) if tokens else None,
+        "max_memory_allocated_gib": _gib(meta["max_memory_allocated"]),
+        "max_memory_reserved_gib": _gib(meta["max_memory_reserved"]),
         "output_sha256": meta["output_sha256"],
     }
 
@@ -315,10 +336,18 @@ def main(argv=None) -> int:
         arms[arm], metas[arm], runs[arm] = read_arm(args.run, date, arm), run["arms"][arm], run
     for spec in args.add_arm:
         arm, _, folder = spec.partition("=")
-        other = json.loads((Path(folder) / "run_meta.json").read_text(encoding="utf-8"))
-        if (other["date"], other["input_sha256"], other["excerpts_sha256"]) != \
-                (date, run["input_sha256"], run["excerpts_sha256"]):
-            raise SystemExit(f"{folder}: 날짜·입력·발췌가 --run과 다르다")
+        meta_path = Path(folder) / "run_meta.json"
+        if meta_path.exists():
+            other = json.loads(meta_path.read_text(encoding="utf-8"))
+            if (other["date"], other["input_sha256"], other["excerpts_sha256"]) != \
+                    (date, run["input_sha256"], run["excerpts_sha256"]):
+                raise SystemExit(f"{folder}: 날짜·입력·발췌가 --run과 다르다")
+        else:
+            other = meta_from_report(Path(folder), date, arm)
+            if (other["date"], Path(other["input"]).resolve()) != (date, Path(run["input"]).resolve()):
+                raise SystemExit(f"{folder}: 날짜·입력 경로가 --run과 다르다")
+            print(f"{folder}: 실행 기록 없음 → {arm} 판별 보고서에서 시간·호출만 읽음 (토큰·VRAM 없음, 발췌 대조 못 함)",
+                  file=sys.stderr)
         arms[arm], metas[arm], runs[arm] = read_arm(Path(folder), date, arm), other["arms"][arm], other
     order = sorted(arms, key=lambda a: ARM_ORDER.index(a) if a in ARM_ORDER else len(ARM_ORDER))
     others = [a for a in order if a != "title"]
@@ -335,7 +364,8 @@ def main(argv=None) -> int:
         "model": run["model"], "revision": run["revision"], "gpu": run["gpu"],
         "torch": run["torch"], "transformers": run["transformers"],
         "model_loaded_gib": round(run["model_loaded_bytes"] / 2**30, 2),
-        "runs": {arm: {"code_commit": runs[arm]["code_commit"], "git_dirty": runs[arm]["git_dirty"]} for arm in order},
+        "runs": {arm: {"code_commit": runs[arm]["code_commit"], "git_dirty": runs[arm]["git_dirty"],
+                       "from_report": runs[arm].get("from_report", False)} for arm in order},
         "official_sha256": official_sha, "title_matches_official": title_official,
         "excerpts": {"receipts": len(excerpt_rows), "ok": sum(r["status"] == "ok" for r in excerpt_rows),
                      "truncated": sum(r["truncated"] for r in excerpt_rows),

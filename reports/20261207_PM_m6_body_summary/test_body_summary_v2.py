@@ -272,6 +272,32 @@ def test_compare_handles_three_arms(tmp_path):
     assert C.category(f"{V.NUMBER_NO_LABEL} '40': 문장") == "숫자: 항목명 없음"
 
 
+def test_compare_reads_arm_without_run_meta(tmp_path):
+    """11/27: 실행 기록은 모든 판이 끝난 뒤 쓰이므로, v2에서 꺼진 실행에는 제목판·v1 출력과 판별 보고서만 남았다."""
+    import json
+    import compare as C
+
+    rec = record("주식소각결정")
+    attempts = [{"raw": "x", "summary": "x", "problems": ["위반"], "sec": 3.0},
+                {"raw": "y", "summary": "y", "problems": [], "sec": 5.0}]
+    row = {"date": "2026-11-27", "ticker": rec["ticker"], "n_sources": 1, "n_news": 0,
+           "attempts": attempts, "method": "llm_retry"}
+    folder = tmp_path / "run" / "body"
+    folder.mkdir(parents=True)
+    (folder / "2026-11-27.jsonl").write_text(json.dumps(rec, ensure_ascii=False) + "\n", encoding="utf-8")
+    (folder / "2026-11-27.report.json").write_text(json.dumps(
+        {"date": "2026-11-27", "input": "in.jsonl", "max_new_tokens": 160, "seconds": 8.5, "arm": "body",
+         "records": [row]}), encoding="utf-8")
+    meta = C.meta_from_report(tmp_path / "run", "2026-11-27", "body")
+    assert meta["from_report"] and meta["code_commit"] is None and meta["input"] == "in.jsonl"
+    arm = meta["arms"]["body"]
+    assert arm["seconds"] == 8.5 and arm["calls"] == [{"sec": 3.0}, {"sec": 5.0}] and len(arm["output_sha256"]) == 64
+    stats = C.arm_stats([rec], [row], arm, [rec])
+    assert (stats["calls"], stats["sec_per_call_median"], stats["llm_pass"]) == (2, 4.0, 1)
+    assert stats["in_tokens_median"] is None and stats["out_tokens_at_limit"] is None
+    assert stats["max_memory_allocated_gib"] is None and stats["max_memory_reserved_gib"] is None
+
+
 def test_grammar_after_bare_numbers_and_compound_units():
     """12/4 v2 첫 실행에서 문법 형태로 걸린 말 ('13:15이며', '6,480억 원이다', '09:10부터', '게재되었고')."""
     body = "1. 일시 | 2026-11-20 | 13:15\n8. IR 자료 | 게재일시 | 2026-11-17\n시간 | 09:10 ~ 16:30\n당기순이익 | 6,480억"
