@@ -23,6 +23,7 @@ SOURCES = {
     "g1g3": ROOT / "reports/20261123_C_g1g3_v7_final/metrics.json",
     "g2": ROOT / "reports/20261123_C_g2_v7_final/metrics.json",
     "g5g7": ROOT / "reports/20261118_C_g7_v7_check/metrics.json",
+    "c10_metrics": ROOT / "reports/20261123_C_c10_v7_final/metrics.json",
     "c10_periods": ROOT / "reports/20261123_C_c10_v7_final/periods.csv",
     "c12_metrics": ROOT / "reports/20261201_C_c12_dec39_v2/metrics.json",
     "c12_nav": ROOT / "reports/20261201_C_c12_dec39_v2/daily_nav_chained.csv",
@@ -42,6 +43,7 @@ def _sha256(path: Path) -> str:
 def assemble() -> tuple[dict, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     g0, g1g3, g2 = _read("g0"), _read("g1g3"), _read("g2")
     g5g7, c12, g4 = _read("g5g7"), _read("c12_metrics"), calculate_g4()
+    c10 = _read("c10_metrics")
     g6 = _read("g6_weekly")
     if not g6["classification"].startswith("weekly-cadence replacement experiment"):
         raise ValueError("G6 replacement experiment must be explicitly labelled")
@@ -53,15 +55,20 @@ def assemble() -> tuple[dict, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     if not all(v == 0 for v in violations.values()):
         raise ValueError("G0 has violations")
     if any((g1g3["G1"]["passed"], g1g3["G3"]["passed"], g2["G2"]["passed"],
-            g5g7["g5_check"]["passed"], g5g7["g7"]["passed"], g4["passed"])):
+            g5g7["g5_check"]["passed"], g5g7["g7"]["passed"],
+            c10["g4_passed"], g4["passed"])):
         raise ValueError("A gate changed; update the report after reviewing its source")
+    g4_official = c10["overall"]["buffer_full"]
+    if g4_official["cagr"] != g4["buffer_cagr"]:
+        raise ValueError("G4 portfolio CAGR differs between official and auxiliary benchmarks")
 
     rows = [
         ("G0", "목표 비중 위반", "0건 (8판·520주)", "0건", "달성", "M8 off 판은 R-06 예외; B-07 positions"),
         ("G1", "AUC 기준선 대비 개선", f"{g1g3['G1']['auc_gain'] * 100:+.3f}%p", "≥ +3%p", "미달", "lift 2.677은 ≥2.0 충족"),
         ("G2", "개인 행동 프록시 MDD 감소", f"{g2['G2']['mdd_reduction_relative'] * 100:.2f}%", "≥ 20%", "미달", f"HAC t={g2['G2']['hac_t']:.3f}; 기준 ≤−3"),
         ("G3", "순위 IC 기준선 대비 개선", f"{g1g3['G3']['ic_gain']:+.4f}", "≥ +0.01", "미달", "평균 IC 0.0684는 ≥0.03 충족"),
-        ("G4", "코스피 종합 대비 연 초과수익", f"{g4['annual_excess'] * 100:+.2f}%p", "≥ +3%p", "미달", f"IR {g4['ir']:.3f}; MDD·2배 비용도 미달"),
+        ("G4", "코스피 200 대비 연 초과수익", f"{g4_official['annual_excess'] * 100:+.2f}%p", "≥ +3%p", "미달",
+         f"IR {g4_official['ir']:.3f}; 코스피 종합 보조 비교 {g4['annual_excess'] * 100:+.2f}%p (IR {g4['ir']:.3f}); MDD·2배 비용도 미달"),
         ("G5", "RL − 버퍼 IR", f"{g5g7['g5_check']['ir_gain']:+.3f}", "≥ +0.10", "미달", f"대체 기준 회전율 비 {g5g7['g5_check']['turnover_ratio']:.3f} > 0.7"),
         ("G6", "h=1·5·20 주간 예측 기간 비교",
          "; ".join(f"h{h} {g6['results'][f'h{h}_net']['annual_excess'] * 100:+.2f}%p" for h in (1, 5, 20)),
@@ -99,7 +106,7 @@ def assemble() -> tuple[dict, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         "g6_status": "weekly_replacement_reported_original_cadence_unchecked",
         "g6_weekly_detail": g6,
         "kpi": kpi.to_dict(orient="records"),
-        "g4_detail": g4,
+        "g4_detail": {"official_kospi200": c10, "auxiliary_kospi_composite": g4},
         "presentation_performance": c12["metrics"]["strategies"],
         "inputs_sha256": {str(path.relative_to(ROOT)).replace("\\", "/"): _sha256(path)
                           for path in SOURCES.values()},
