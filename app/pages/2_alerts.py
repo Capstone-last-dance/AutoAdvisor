@@ -43,6 +43,6 @@ elif ready and alerts is not None:
         "접수번호": alerts["rcept_no"],
         "이용 가능 시각": alerts["available_at"].dt.strftime("%Y-%m-%d %H:%M"),
         "생성 시각": alerts["generated_at"].dt.strftime("%Y-%m-%d %H:%M"),
-    }), hide_index=True, height=560)
+    }), hide_index=True, height=ui.table_height(len(alerts), 560))
 
 ui.end_page()

@@ -47,7 +47,7 @@ else:
                     picked = st.dataframe(pd.DataFrame({
                         "종목": ui.ticker_labels(flagged["ticker"], names),
                         "crash_prob": flagged["crash_prob"] * 100,
-                    }), hide_index=True, height=330, key="flagged_rows",
+                    }), hide_index=True, height=ui.table_height(len(flagged)), key="flagged_rows",
                         on_select="rerun", selection_mode="single-row",
                         column_config={"종목": CODE, "crash_prob": PROB})
                     ui.evidence_link(flagged["ticker"], picked, names)
@@ -90,7 +90,7 @@ else:
             equity = float(stocks["target_weight"].sum())
             pf_left, pf_right = st.columns([1, 1], gap="medium")
             with pf_left:
-                ui.split_bar([("주식", equity, ui.C_SERIES1), ("현금", max(0.0, 1 - equity), ui.C_REST)])
+                ui.split_bar([("주식", equity, ui.series1()), ("현금", max(0.0, 1 - equity), ui.rest_color())])
                 col1, col2 = st.columns(2)
                 col1.metric("시장 노출 상한", ui.pct(positions["exposure"].iloc[0]),   # E_t
                             help="E_t. 이번 주 주식에 둘 수 있는 최대 비중")
@@ -101,7 +101,7 @@ else:
                 st.dataframe(pd.DataFrame({
                     "종목": ui.ticker_labels(stocks["ticker"], names),
                     "목표 비중": stocks["target_weight"] * 100,
-                }), hide_index=True, height=250, column_config={
+                }), hide_index=True, height=ui.table_height(len(stocks), 250), column_config={
                     "종목": CODE,
                     "목표 비중": st.column_config.ProgressColumn(
                         "목표 비중", min_value=0.0, max_value=max_w, format="%.1f%%", color="#4a6fa5")})

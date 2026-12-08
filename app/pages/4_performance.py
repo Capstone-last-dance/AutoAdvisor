@@ -142,12 +142,12 @@ else:
     if nav is None or nav.empty:
         st.write("NAV 자료가 아직 없습니다.")
     else:
-        wide = nav.pivot_table(index="date", columns="series", values="nav", aggfunc="last").sort_index()
-        wide = wide[sorted(wide.columns)]          # 색이 계열에 고정되도록 열 순서를 정한다
-        # 계열 수가 검증된 색 수보다 많으면 색을 지정하지 않는다 (지정하면 Streamlit이 길이 불일치로 멈춘다)
-        colors = list(ui.SERIES[: wide.shape[1]]) if wide.shape[1] <= len(ui.SERIES) else None
-        st.line_chart(wide, color=colors, height=340)
-        st.caption(f"기간: {wide.index[0]:%Y-%m-%d} ~ {wide.index[-1]:%Y-%m-%d}")
+        drawn = ui.nav_chart(nav)
+        span = f"기간: {nav['date'].min():%Y-%m-%d} ~ {nav['date'].max():%Y-%m-%d}"
+        if drawn < len(nav):
+            span += (f" · 그림은 {len(nav):,}점 중 {drawn:,}점만 그립니다"
+                     " (계열마다 구간 최저·최고와 양 끝은 남깁니다). 표의 수치는 솎기와 무관합니다")
+        st.caption(span)
 
     ui.section("분석 구간", "구간별 평가 기준")
     periods = read_final("periods")

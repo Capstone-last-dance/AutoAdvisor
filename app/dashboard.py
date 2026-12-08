@@ -47,15 +47,56 @@ def _apply_data_root() -> bool:
     return True
 
 
+# 화면 중립색은 테마를 "알아내지" 않는다. 글자색(currentColor)에서 파생시키므로
+# Streamlit이 어떤 테마를 그리든 배경과 어긋날 수 없다. st.context.theme은 앱 최초 로드와
+# 설정 메뉴에서 테마를 바꾼 직후에 값이 틀릴 수 있다고 Streamlit 문서에 명시돼 있어 믿지 않는다.
+_NEUTRALS = """.stApp{
+/* 글자·흐린글자는 currentColor에서 파생한다 — 어떤 테마를 그리든 배경과 어긋날 수 없다. */
+--aa-text:currentColor;
+--aa-strong:color-mix(in srgb,currentColor 88%,transparent);
+--aa-muted:color-mix(in srgb,currentColor 68%,transparent);
+--aa-bg:transparent;
+/* 면·선·강조색은 Streamlit이 .stApp에 심어 주는 color-scheme을 light-dark()로 그대로 따라간다.
+   설정 메뉴에서 테마를 바꿔도 즉시 맞고, 다크는 면을 더 올려야 보이므로 비율을 따로 준다. */
+--aa-panel:light-dark(rgba(16,22,30,.05),rgba(255,255,255,.10));
+--aa-line:light-dark(rgba(16,22,30,.18),rgba(255,255,255,.26));
+--aa-line2:light-dark(rgba(16,22,30,.08),rgba(255,255,255,.14));
+--aa-blue:light-dark(#2563eb,#5b8def);
+--aa-red:light-dark(#c0392f,#e05260);
+--aa-green:light-dark(#15795a,#3fa37a);
+--aa-amber:light-dark(#8a5c06,#c9922f);
+--aa-violet:light-dark(#5f57ab,#8a86c9);
+--aa-blue-fg:light-dark(#1f4fbf,#9dbaf3);
+--aa-red-fg:light-dark(#b4323f,#f0919a);
+--aa-green-fg:light-dark(#0f6d4b,#6ec5a1);
+--aa-amber-fg:light-dark(#7a5105,#dcb066);
+--aa-accent-bg:color-mix(in srgb,var(--aa-blue) 14%,transparent);
+--aa-accent-bg2:color-mix(in srgb,var(--aa-blue) 24%,transparent);
+--aa-red-bd:color-mix(in srgb,var(--aa-red-fg) 42%,transparent);
+--aa-green-bd:color-mix(in srgb,var(--aa-green-fg) 42%,transparent);
+--aa-amber-bd:color-mix(in srgb,var(--aa-amber-fg) 42%,transparent);
+--aa-blue-bd:color-mix(in srgb,var(--aa-blue-fg) 42%,transparent);
+--aa-blue-bd2:color-mix(in srgb,var(--aa-blue-fg) 60%,transparent);
+}"""
+
+
+def mode() -> str | None:
+    """보는 사람이 고른 테마. 알 수 없으면 None (추측하지 않는다)."""
+    theme = getattr(getattr(st, "context", None), "theme", None)
+    t = getattr(theme, "type", None)
+    return t if t in ("light", "dark") else None
+
+
 _CSS = """<style>
-:root{--aa-bg:#0e1116;--aa-panel:#151a21;--aa-line:#262c36;--aa-line2:#1d222a;--aa-text:#e6e9ee;
---aa-muted:#8b94a3;--aa-blue:#5b8def;--aa-red:#e05260;--aa-green:#3fa37a;--aa-amber:#c9922f;--aa-violet:#8a86c9}
+__AA_ROOT__
 html,body,[class*="css"],.stMarkdown,.stCaption{font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
 .block-container{padding-top:2rem;max-width:1320px}
-header[data-testid="stHeader"]{display:none}
+header[data-testid="stHeader"]{background:transparent;height:2.2rem}
+[data-testid="stToolbar"]{right:.4rem}
 .stAppDeployButton,[data-testid="stAppDeployButton"]{display:none}
 [data-testid="stSidebar"],[data-testid="stSidebarNav"],[data-testid="stSidebarCollapsedControl"],
-[data-testid="collapsedControl"],[data-testid="stSidebarCollapseButton"]{display:none !important}
+[data-testid="collapsedControl"],[data-testid="stSidebarCollapseButton"],[data-testid="stExpandSidebarButton"],
+[data-testid="stSidebarHeader"],[data-testid="stSidebarContent"]{display:none !important}
 .aa-topbar{display:flex;align-items:baseline;gap:10px;padding:0 0 10px}
 .aa-topbar b{color:var(--aa-text);font-size:1rem;font-weight:600}
 .aa-topbar span{color:var(--aa-muted);font-size:.78rem}
@@ -71,7 +112,7 @@ a[data-testid="stPageLink-NavLink"]:has([aria-current]) p{color:var(--aa-text) !
 .aa-head p{color:var(--aa-muted);margin:0;font-size:.92rem;line-height:1.55}
 [data-testid="stCaptionContainer"]{color:var(--aa-muted)}
 .aa-meta{color:var(--aa-muted);font-size:.8rem;margin:10px 0 2px;font-variant-numeric:tabular-nums}
-.aa-meta b{color:#b9c1cd;font-weight:600}
+.aa-meta b{color:var(--aa-strong);font-weight:600}
 .aa-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;margin:16px 0 4px;
 background:var(--aa-line);border:1px solid var(--aa-line);border-radius:6px;overflow:hidden}
 .aa-card{background:var(--aa-panel);padding:13px 16px 12px}
@@ -79,33 +120,33 @@ background:var(--aa-line);border:1px solid var(--aa-line);border-radius:6px;over
 .aa-card .v{color:var(--aa-text);font-size:1.55rem;font-weight:600;line-height:1.2;margin-top:5px;font-variant-numeric:tabular-nums}
 .aa-card .v small{font-size:.82rem;color:var(--aa-muted);font-weight:500;margin-left:3px}
 .aa-card .d{color:var(--aa-muted);font-size:.75rem;margin-top:5px;line-height:1.45}
-.aa-card.red .v{color:#f1737e}
+.aa-card.red .v{color:var(--aa-red-fg)}
 div[data-testid="stMetric"]{background:var(--aa-panel) !important;border:1px solid var(--aa-line) !important;
 border-radius:6px !important;padding:13px 16px 12px !important;margin-top:8px}
-label[data-testid="stMetricLabel"] *{color:#8b94a3 !important;font-weight:500 !important;font-size:.79rem !important}
-div[data-testid="stMetricValue"] *{color:#e6e9ee !important;font-weight:600 !important;font-size:1.5rem !important;
+label[data-testid="stMetricLabel"] *{color:var(--aa-muted) !important;font-weight:500 !important;font-size:.79rem !important}
+div[data-testid="stMetricValue"] *{color:var(--aa-text) !important;font-weight:600 !important;font-size:1.5rem !important;
 font-variant-numeric:tabular-nums}
 .aa-sec{display:flex;align-items:baseline;gap:9px;margin:26px 0 8px;flex-wrap:wrap}
 .aa-sec h3{margin:0;padding:0;font-size:1.02rem;color:var(--aa-text);font-weight:600}
 .aa-sec .sub{color:var(--aa-muted);font-size:.8rem}
 .aa-badge{display:inline-block;padding:1px 7px;border-radius:3px;font-size:.73rem;font-weight:500;white-space:nowrap;
 border:1px solid var(--aa-line);color:var(--aa-muted);background:var(--aa-line2)}
-.aa-badge.red{color:#e8818b;border-color:#50323a}
-.aa-badge.green{color:#5cb391;border-color:#2c4a40}
-.aa-badge.amber{color:#cfa14e;border-color:#4a4029}
-.aa-badge.blue{color:#86a9ef;border-color:#30405f}
+.aa-badge.red{color:var(--aa-red-fg);border-color:var(--aa-red-bd)}
+.aa-badge.green{color:var(--aa-green-fg);border-color:var(--aa-green-bd)}
+.aa-badge.amber{color:var(--aa-amber-fg);border-color:var(--aa-amber-bd)}
+.aa-badge.blue{color:var(--aa-blue-fg);border-color:var(--aa-blue-bd)}
 .aa-rules{border-top:1px solid var(--aa-line2)}
 .aa-rules .r{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:16px;padding:11px 2px;border-bottom:1px solid var(--aa-line2)}
 @container (max-width:560px){.aa-rules .r{grid-template-columns:1fr;gap:4px}}
 .aa-rules .r:last-child{border-bottom:none;padding-bottom:2px}
-.aa-rules .r b{color:#b9c1cd;font-size:.84rem;font-weight:600}
+.aa-rules .r b{color:var(--aa-strong);font-size:.84rem;font-weight:600}
 .aa-rules .r span{color:var(--aa-muted);font-size:.84rem;line-height:1.55}
 .aa-rules .r span code{background:var(--aa-line2);border:1px solid var(--aa-line);border-radius:3px;padding:0 4px;
-font-size:.8rem;color:#b9c1cd;font-variant-numeric:tabular-nums}
+font-size:.8rem;color:var(--aa-strong);font-variant-numeric:tabular-nums}
 .aa-tick{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:14px 0 10px}
 .aa-tick .code{font-size:1.3rem;font-weight:600;color:var(--aa-text);font-variant-numeric:tabular-nums}
 .aa-quote{background:var(--aa-panel);border:1px solid var(--aa-line);border-left:2px solid var(--accent,var(--aa-blue));
-border-radius:4px;padding:14px 18px;font-size:.95rem;color:#ccd2db;line-height:1.85;margin-bottom:8px;
+border-radius:4px;padding:14px 18px;font-size:.95rem;color:var(--aa-strong);line-height:1.85;margin-bottom:8px;
 white-space:pre-line}   /* M6 요약문의 줄바꿈을 그대로 살린다 (문구는 바꾸지 않는다) */
 .aa-quote .lab{display:block;font-size:.76rem;color:var(--aa-muted);font-weight:500;margin-bottom:6px}
 .aa-src{display:grid;grid-template-columns:26px 1fr auto;gap:14px;align-items:center;background:var(--aa-panel);
@@ -113,8 +154,8 @@ border:1px solid var(--aa-line);border-radius:4px;padding:11px 16px;margin:6px 0
 .aa-src .no{color:var(--aa-muted);font-size:.82rem;font-variant-numeric:tabular-nums}
 .aa-src .t{color:var(--aa-text);font-weight:500;line-height:1.45;font-size:.92rem}
 .aa-src .m{color:var(--aa-muted);font-size:.78rem;margin-top:2px;font-variant-numeric:tabular-nums}
-.aa-src a{color:#86a9ef !important;text-decoration:none;white-space:nowrap;font-size:.84rem;
-border:1px solid #30405f;border-radius:4px;padding:5px 11px}
+.aa-src a{color:var(--aa-blue-fg) !important;text-decoration:none;white-space:nowrap;font-size:.84rem;
+border:1px solid var(--aa-blue-bd);border-radius:4px;padding:5px 11px}
 .aa-note{color:var(--aa-muted);font-size:.8rem;margin-top:4px}
 [data-testid="stAlert"],[data-testid="stAlertContainer"],[data-testid="stNotification"],.stAlert{
 background:var(--aa-panel) !important;border:1px solid var(--aa-line) !important;border-radius:6px !important;
@@ -122,8 +163,8 @@ box-shadow:none !important}
 [data-testid="stAlert"] p,[data-testid="stAlertContainer"] p,.stAlert p{color:var(--aa-muted) !important;
 font-size:.88rem !important}
 [data-testid="stAlert"] svg,[data-testid="stAlertContainer"] svg{fill:var(--aa-muted) !important}
-.aa-go{display:inline-block;margin-top:9px;color:#86a9ef !important;text-decoration:none;font-size:.88rem;border:1px solid #30405f;border-radius:5px;padding:6px 12px;background:#141c28}
-.aa-go:hover{background:#1a2432}
+.aa-go{display:inline-block;margin-top:9px;color:var(--aa-blue-fg) !important;text-decoration:none;font-size:.88rem;border:1px solid var(--aa-blue-bd);border-radius:5px;padding:6px 12px;background:var(--aa-accent-bg)}
+.aa-go:hover{background:var(--aa-accent-bg2)}
 .aa-split{margin:10px 0 2px}
 .aa-split .track{display:flex;gap:2px;height:14px;border-radius:3px;overflow:hidden}
 .aa-split .seg{height:100%}
@@ -149,7 +190,7 @@ padding:3px 11px;margin:0 !important}
 [role="radiogroup"] label > div:first-child,
 [role="radiogroup"] [data-baseweb="radio"] > div:first-child{display:none}
 [role="radiogroup"] label p{font-size:.84rem !important;color:var(--aa-muted) !important}
-[role="radiogroup"] label:has(input:checked){border-color:#3f5a8c;background:#1a2432}
+[role="radiogroup"] label:has(input:checked){border-color:var(--aa-blue-bd2);background:var(--aa-accent-bg2)}
 [role="radiogroup"] label:has(input:checked) p{color:var(--aa-text) !important;font-weight:600 !important}
 [data-baseweb="select"] > div{background:var(--aa-panel) !important;border-color:var(--aa-line) !important}
 </style>"""
@@ -198,24 +239,59 @@ def pct(value: float, digits: int = 1) -> str:
 
 # 어두운 바탕(#0e1116)에서 색각 검증을 통과한 계열 색(파랑·주황·청록·노랑 순서 고정).
 # 계열이 이 수보다 많으면 색을 지정하지 않고 기본값에 맡긴다.
-SERIES = ("#3987e5", "#d95926", "#199e70", "#c98500")
-C_SERIES1, C_SERIES2 = SERIES[0], SERIES[1]
-C_RISK, C_REST = "#d03b3b", "#333b47"
-C_INK, C_MUTED, C_GRID = "#c3c2b7", "#898781", "#242a33"
+# 계열색 네 개. 라이트는 같은 색상을 선형광 0.62배로 어둡게 한 값이라 색상 구분 구조가 같다.
+#   다크  (#0e1116 바탕) 최저 대비 4.87:1, 최저 ΔE 명시야 33.9 / 2색형(녹) 12.6 / (적) 24.2
+#   라이트(#eef1f5 바탕) 최저 대비 4.01:1, 최저 ΔE 명시야 28.9 / 2색형(녹) 10.7 / (적) 20.6
+SERIES_BY_MODE = {"dark": ("#3987e5", "#d95926", "#199e70", "#c98500"),
+                  "light": ("#2c6cb9", "#af461d", "#127f59", "#a26a00")}
+SERIES = SERIES_BY_MODE["dark"]          # 길이만 쓰는 곳을 위해 남겨 둔다
+C_RISK = "#d03b3b"   # 양쪽 테마에서 대비를 만족하는 빨강 하나를 쓴다
+
+
+def series_colors() -> tuple[str, ...]:
+    """테마에 맞춘 계열색 네 개. 테마를 모르면 라이트(어두운) 쪽을 쓴다."""
+    return SERIES_BY_MODE[mode() or "light"]
+
+
+def series1() -> str:
+    """단일 계열 차트(막대·선)의 기본색."""
+    return series_colors()[0]
+
+
+# 차트 색은 vega 스펙에 값으로 박히므로 서버에서 고른다. 테마를 모를 때는
+# 어느 배경에서도 읽히는 중립값을 쓴다 (추측해서 반대로 찍지 않는다).
+_CHART = {
+    "light": dict(ink="#272f3a", muted="#4d5765", grid="#dde2ea", rest="#c3cbd6"),
+    "dark": dict(ink="#c3c2b7", muted="#898781", grid="#242a33", rest="#333b47"),
+    None: dict(ink="#6f757f", muted="#7f8692", grid="#8b909a40", rest="#9aa1ad"),
+}
+
+
+def rest_color() -> str:
+    """막대의 '나머지' 몫 색 (현금 비중 등). CSS 변수라 테마를 따라간다."""
+    return "var(--aa-line)"
+
+
+def _chart_colors() -> tuple[str, str, str, str]:
+    """(글자, 흐린 글자, 격자, 나머지 막대) — 테마를 모르면 중립값."""
+    c = _CHART[mode()]
+    return c["ink"], c["muted"], c["grid"], c["rest"]
 
 
 def _theme(chart):
+    ink, muted, _grid, _rest = _chart_colors()
     return (chart.configure_view(stroke=None, fill=None)
             .configure(background="transparent", font='Pretendard, "Malgun Gothic", sans-serif')
-            .configure_axis(domain=False, tickSize=0, grid=False, labelColor=C_MUTED, titleColor=C_MUTED,
+            .configure_axis(domain=False, tickSize=0, grid=False, labelColor=muted, titleColor=muted,
                             labelFontSize=12, labelPadding=8)
-            .configure_legend(labelColor=C_INK, titleColor=C_MUTED, labelFontSize=12, symbolType="stroke",
+            .configure_legend(labelColor=ink, titleColor=muted, labelFontSize=12, symbolType="stroke",
                               symbolStrokeWidth=3, orient="top", direction="horizontal", offset=6))
 
 
 def risk_chart(labels, values) -> None:
     """급락 확률 상위 종목 가로 막대. values는 0~100. 값은 막대 밖에 직접 적는다."""
     import altair as alt
+    ink, muted, grid, rest = _chart_colors()
     df = pd.DataFrame({"종목": list(labels), "급락 확률": [float(v) for v in values]})
     base = alt.Chart(df).encode(
         y=alt.Y("종목:N", sort=None, title=None, axis=alt.Axis(labelLimit=200, labelFontSize=13)),
@@ -223,7 +299,7 @@ def risk_chart(labels, values) -> None:
                 axis=alt.Axis(labels=False, grid=False)),
         tooltip=[alt.Tooltip("종목:N"), alt.Tooltip("급락 확률:Q", format=".1f")])
     bars = base.mark_bar(height=11, cornerRadiusTopRight=4, cornerRadiusBottomRight=4, color=C_RISK)
-    text = base.mark_text(align="left", dx=8, color=C_INK, fontSize=12).encode(
+    text = base.mark_text(align="left", dx=8, color=ink, fontSize=12).encode(
         text=alt.Text("급락 확률:Q", format=".1f"))
     st.altair_chart(_theme((bars + text).properties(height=alt.Step(30))), use_container_width=True)
 
@@ -231,34 +307,58 @@ def risk_chart(labels, values) -> None:
 def count_chart(labels, values, unit: str = "건") -> None:
     """항목별 건수 가로 막대. 값은 막대 밖에 직접 적는다."""
     import altair as alt
+    ink, muted, grid, rest = _chart_colors()
     df = pd.DataFrame({"항목": list(labels), "건수": [int(v) for v in values]})
     base = alt.Chart(df).encode(
         y=alt.Y("항목:N", sort=None, title=None, axis=alt.Axis(labelLimit=260, labelFontSize=13)),
         x=alt.X("건수:Q", title=None, axis=alt.Axis(labels=False, grid=False),
                 scale=alt.Scale(domain=[0, max(1, int(df["건수"].max()) ) * 1.18])),
         tooltip=[alt.Tooltip("항목:N"), alt.Tooltip("건수:Q")])
-    bars = base.mark_bar(height=11, cornerRadiusTopRight=4, cornerRadiusBottomRight=4, color=C_SERIES1)
-    text = base.mark_text(align="left", dx=8, color=C_INK, fontSize=12).encode(
+    bars = base.mark_bar(height=11, cornerRadiusTopRight=4, cornerRadiusBottomRight=4, color=series1())
+    text = base.mark_text(align="left", dx=8, color=ink, fontSize=12).encode(
         text=alt.Text("label:N")).transform_calculate(label=f'datum.건수 + "{unit}"')
     st.altair_chart(_theme((bars + text).properties(height=alt.Step(30))), use_container_width=True)
 
 
 def prob_distribution(probs, cut: float | None) -> None:
-    """분석 종목 전체의 급락 확률 분포. cut(0~100)은 경보 컷 선으로 표시한다."""
+    """분석 종목 전체의 급락 확률 분포. cut(0~100)은 경보 컷 선으로 표시한다.
+
+    구간은 직접 나눈다. 막대 높이의 최댓값을 알아야 위쪽에 여백을 만들 수 있고,
+    그래야 '경보 컷' 라벨이 막대에 가리지 않는다.
+    """
     import altair as alt
-    df = pd.DataFrame({"급락 확률": [float(p) * 100 for p in probs]})
-    hist = alt.Chart(df).mark_bar(color=C_SERIES1).encode(
-        x=alt.X("급락 확률:Q", bin=alt.Bin(maxbins=40), title="급락 확률 (%)",
-                axis=alt.Axis(labels=True, grid=False)),
-        y=alt.Y("count():Q", title=None, axis=alt.Axis(grid=True, gridColor=C_GRID, tickCount=4)),
-        tooltip=[alt.Tooltip("count():Q", title="종목 수")])
+    import numpy as np
+    ink, muted, grid, rest = _chart_colors()
+    values = np.asarray([float(p) * 100 for p in probs], dtype=float)
+    if values.size == 0:
+        return
+    low, high = float(values.min()), float(values.max())
+    if high <= low:
+        high = low + 1.0
+    # 구간을 너무 잘게 쪼개면 막대가 실처럼 보인다. 종목 수에 맞춰 8~24구간으로 묶는다.
+    bins = max(8, min(24, int(round(values.size ** 0.5))))
+    step = (high - low) / bins
+    edges = np.linspace(low, high, bins + 1)
+    counts, edges = np.histogram(values, bins=edges)
+    # 막대 사이를 조금 띄운다. 붙여 두면 하나의 띠처럼 보인다.
+    frame = pd.DataFrame({"x0": edges[:-1], "x1": edges[:-1] + step * 0.86, "n": counts})
+    tallest = int(counts.max()) or 1
+    # 컷 선이 있으면 라벨이 앉을 자리를 위에 비워 둔다
+    headroom = tallest * (1.32 if cut is not None else 1.04)
+    hist = alt.Chart(frame).mark_bar(color=series1()).encode(
+        x=alt.X("x0:Q", title="급락 확률 (%)", axis=alt.Axis(labels=True, grid=False)),
+        x2="x1:Q",
+        y=alt.Y("n:Q", title=None, scale=alt.Scale(domain=[0, headroom], nice=False),
+                axis=alt.Axis(grid=True, gridColor=grid, tickCount=4, tickMinStep=1, format="d")),
+        tooltip=[alt.Tooltip("n:Q", title="종목 수")])
     layers = [hist]
     if cut is not None:
-        right_edge = cut > 70
+        right_edge = cut > (low + high) / 2        # 컷이 오른쪽에 있으면 라벨을 왼쪽으로 뒤집는다
         line = alt.Chart(pd.DataFrame({"x": [cut]})).mark_rule(color=C_RISK, strokeWidth=2).encode(x="x:Q")
         label = alt.Chart(pd.DataFrame({"x": [cut], "t": [f"경보 컷 {cut:.1f}%"]})).mark_text(
             align="right" if right_edge else "left", dx=-7 if right_edge else 7,
-            color=C_RISK, fontSize=12, baseline="top").encode(x="x:Q", y=alt.value(6), text="t:N")
+            color=C_RISK, fontSize=12, baseline="middle").encode(
+            x="x:Q", y=alt.value(14), text="t:N")
         layers += [line, label]
     st.altair_chart(_theme(alt.layer(*layers).properties(height=190)), use_container_width=True)
 
@@ -266,23 +366,66 @@ def prob_distribution(probs, cut: float | None) -> None:
 def index_chart(index: pd.DataFrame, latest: str, months: int = 6) -> None:
     """신호일까지의 코스피 200 지수 흐름. 신호일 이후 값은 그리지 않는다 (4.2절)."""
     import altair as alt
+    ink, muted, grid, rest = _chart_colors()
     bm = index[index["index_code"] == "KOSPI200"][["date", "close"]].sort_values("date")
     end = pd.Timestamp(latest)
     bm = bm[(bm["date"] <= end) & (bm["date"] >= end - pd.DateOffset(months=months))]
     if bm.empty:
         st.write("지수 자료가 없습니다.")
         return
-    line = alt.Chart(bm).mark_line(color=C_SERIES1, strokeWidth=2).encode(
+    line = alt.Chart(bm).mark_line(color=series1(), strokeWidth=2).encode(
         x=alt.X("date:T", title=None, axis=alt.Axis(format="%-m월", tickCount=months, grid=False)),
         y=alt.Y("close:Q", title=None, scale=alt.Scale(zero=False),
-                axis=alt.Axis(grid=True, gridColor=C_GRID, tickCount=4)),
+                axis=alt.Axis(grid=True, gridColor=grid, tickCount=4)),
         tooltip=[alt.Tooltip("date:T", title="날짜", format="%Y-%m-%d"),
                  alt.Tooltip("close:Q", title="종가", format=",.2f")])
     last = bm.iloc[[-1]]
-    dot = alt.Chart(last).mark_point(color=C_SERIES1, filled=True, size=70).encode(x="date:T", y="close:Q")
-    label = alt.Chart(last).mark_text(align="right", dx=-10, dy=-12, color=C_INK, fontSize=12).encode(
+    dot = alt.Chart(last).mark_point(color=series1(), filled=True, size=70).encode(x="date:T", y="close:Q")
+    label = alt.Chart(last).mark_text(align="right", dx=-10, dy=-12, color=ink, fontSize=12).encode(
         x="date:T", y="close:Q", text=alt.Text("close:Q", format=",.2f"))
     st.altair_chart(_theme((line + dot + label).properties(height=190)), use_container_width=True)
+
+
+def nav_decimate(nav: pd.DataFrame, target: int = 1400) -> pd.DataFrame:
+    """긴 NAV를 그림용으로 솎는다. 계열마다 구간 최솟값·최댓값과 양 끝을 반드시 남기므로
+    낙폭 골짜기와 고점이 사라지지 않는다. 값은 파일에 있는 그대로이고 새로 계산하지 않는다 (R-05)."""
+    if len(nav) <= target:
+        return nav
+    per = max(2, target // max(1, nav["series"].nunique()))
+    kept = []
+    for _, part in nav.groupby("series", sort=False):
+        part = part.sort_values("date")
+        step = max(1, len(part) // max(1, per // 2))
+        bucket = pd.Series(range(len(part)), index=part.index) // step
+        idx = set(part.groupby(bucket)["nav"].idxmin()) | set(part.groupby(bucket)["nav"].idxmax())
+        idx |= {part.index[0], part.index[-1]}
+        kept.append(part.loc[sorted(idx)])
+    return pd.concat(kept).sort_values(["series", "date"])
+
+
+def nav_chart(nav: pd.DataFrame, height: int = 340) -> int:
+    """일별 NAV 선 그림. 점마다 툴팁을 달지 않아 10년 구간에서도 끊기지 않는다.
+    돌려주는 값은 실제로 그린 점의 개수다."""
+    import altair as alt
+    ink, muted, grid, rest = _chart_colors()
+    data = nav_decimate(nav)
+    names = sorted(data["series"].unique())
+    palette = series_colors()
+    colors = list(palette[: len(names)]) if len(names) <= len(palette) else None
+    line = alt.Chart(data).mark_line(strokeWidth=1.6, clip=True).encode(
+        x=alt.X("date:T", title=None, axis=alt.Axis(format="%Y", tickCount="year", grid=False)),
+        y=alt.Y("nav:Q", title=None, scale=alt.Scale(zero=False),
+                axis=alt.Axis(grid=True, gridColor=grid, gridOpacity=1)),
+        color=(alt.Color("series:N", title=None, sort=names,
+                         scale=alt.Scale(domain=names, range=colors) if colors else alt.Undefined)),
+    )
+    st.altair_chart(_theme(line.properties(height=height)), use_container_width=True)
+    return len(data)
+
+
+def table_height(rows: int, cap: int = 330) -> int:
+    """표 높이를 내용에 맞춘다. 고정 높이는 행이 적을 때 빈 줄만 길게 남는다."""
+    return min(cap, 60 + 35 * max(int(rows), 1))
 
 
 def evidence_link(tickers, selected, names: dict) -> None:
@@ -332,7 +475,7 @@ def start_page(title: str, subtitle: str = "") -> str | None:
     allowed = _apply_data_root()
     st.set_page_config(page_title=f"{title} · AutoAdvisor", layout="wide",
                        initial_sidebar_state="collapsed")
-    html(_CSS)
+    html(_CSS.replace("__AA_ROOT__", _NEUTRALS))
     _nav()
     html(f'<div class="aa-head"><h1>{esc(title)}</h1><p>{esc(subtitle)}</p></div>')
     if not allowed:

@@ -55,7 +55,7 @@ else:
             with st.container(border=True):
                 ui.card_title("모델 포트폴리오", f"보유 {len(stocks)}종목 · 노출 상한 "
                               f"{ui.pct(positions['exposure'].iloc[0])}", ui.badge("정보 제공용", "blue"))
-                ui.split_bar([("주식", equity, ui.C_SERIES1), ("현금", max(0.0, 1 - equity), ui.C_REST)])
+                ui.split_bar([("주식", equity, ui.series1()), ("현금", max(0.0, 1 - equity), ui.rest_color())])
 
     with right:
         if signals is not None and not signals.empty:
