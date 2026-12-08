@@ -273,3 +273,73 @@ def test_numbers_beyond_disclosure_dates():
 def test_word_misses_reads_problem_lists():
     report = [{"attempts": [{"problems": [f"{B.BODY_WORD} ['일부터', '것을']: 2026년 11월 30일부터 ..."]}]}]
     assert C.word_misses(report) == {"일부터": 1, "것을": 1}
+
+
+# --- 중간 저장 (12/8: 11/27 v2가 끝나기 전에 두 번 꺼져서 넣음) -------------------------------
+
+def _no_sec(rows):
+    """기록의 sec(실행 시간)은 매번 다르다."""
+    return [{**row, "attempts": [{k: v for k, v in a.items() if k != "sec"} for a in row["attempts"]]} for row in rows]
+
+
+def _records(n):
+    return [record("주식소각결정", ticker=f"00000{i}") for i in range(1, n + 1)]
+
+
+ANSWER = "주식 소각 결정을 공시했다 [1]."
+STAMP = {"arm": "title", "date": "2026-12-04", "input_sha256": "a", "excerpts_sha256": "b", "code_commit": "c",
+         "git_dirty": False, "max_new_tokens": 160}
+
+
+def test_checkpointed_resume_gives_same_output_as_one_run(tmp_path):
+    recs = _records(4)
+    expected_out, expected_report = B.run_arm("title", recs, Fake(*[ANSWER] * 4))
+
+    def dies_on_third(messages, n=[0]):
+        n[0] += 1
+        if n[0] == 3:
+            raise RuntimeError("꺼짐")
+        return ANSWER
+
+    calls = []
+    with pytest.raises(RuntimeError):
+        B.run_arm_checkpointed("title", recs, dies_on_third, None, calls, tmp_path, "2026-12-04", STAMP, save_every=600)
+    saved = (tmp_path / "2026-12-04.partial.jsonl").read_text(encoding="utf-8").splitlines()
+    assert [json.loads(line)["i"] for line in saved] == [0, 1]          # Python 예외면 끝난 것까지 저장한다
+
+    done = B.run_arm_checkpointed("title", recs, Fake(ANSWER, ANSWER), None, [], tmp_path, "2026-12-04", STAMP)
+    assert [row["record"] for row in done] == expected_out
+    assert _no_sec([row["report"] for row in done]) == _no_sec(expected_report)
+    assert [row["segment"] for row in done] == [1, 1, 2, 2]
+
+
+def test_checkpoint_saves_only_every_save_every_seconds(tmp_path):
+    now = [0.0]
+    path = tmp_path / "2026-12-04.partial.jsonl"
+    lines_seen = []
+
+    def slow(messages):                                # 레코드 하나에 400초, 넷째에서 Ctrl+C
+        lines_seen.append(len(path.read_text(encoding="utf-8").splitlines()) if path.exists() else 0)
+        if len(lines_seen) == 4:
+            raise KeyboardInterrupt
+        now[0] += 400
+        return ANSWER
+
+    with pytest.raises(KeyboardInterrupt):
+        B.run_arm_checkpointed("title", _records(5), slow, None, [], tmp_path, "2026-12-04", STAMP,
+                               save_every=600, clock=lambda: now[0])
+    assert lines_seen == [0, 0, 2, 2]                  # 800초에 처음 저장, 1,200초는 그 뒤 400초라 아직
+    assert len(path.read_text(encoding="utf-8").splitlines()) == 3
+
+
+def test_partial_drops_broken_tail_and_refuses_other_runs(tmp_path):
+    recs = _records(3)
+    B.run_arm_checkpointed("title", recs[:2], Fake(ANSWER, ANSWER), None, [], tmp_path, "2026-12-04", STAMP)
+    path = tmp_path / "2026-12-04.partial.jsonl"
+    path.write_text(path.read_text(encoding="utf-8") + '{"i": 2, "tick', encoding="utf-8")   # 쓰다 꺼짐
+    assert [row["i"] for row in B._read_partial(path, recs, STAMP)] == [0, 1]
+    assert path.read_text(encoding="utf-8").count("\n") == 2
+    with pytest.raises(SystemExit):
+        B._read_partial(path, recs, {**STAMP, "code_commit": "d"})
+    with pytest.raises(SystemExit):
+        B._read_partial(path, list(reversed(recs)), STAMP)

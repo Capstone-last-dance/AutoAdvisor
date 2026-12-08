@@ -21,6 +21,11 @@
    - 숫자: 공식은 \\d+로 쪼개(1,234,567 → 1·234·567) 모든 출처 제목·날짜에서 찾는다. 본문판은 쉼표 자릿수를 뺀
      전체 숫자(소수 포함)를, 그 문장이 인용한 공시의 제목·날짜·본문에서만 찾는다. 단위 환산(25억)은 위반이다.
 
+중간 저장 (12/8 추가, run_arm_checkpointed): 판 안에서 약 10분(SAVE_EVERY)마다 끝난 레코드를
+<출력>/<판>/<날짜>.partial.jsonl에 덧붙이고, 판이 끝날 때마다 run_meta.json을 쓴다. 같은 명령을 다시 실행하면
+끝난 판은 건너뛰고, 중간 저장된 레코드 다음부터 이어 돌린다. 날짜·입력·발췌·코드 커밋·미커밋 여부가 다르면 멈춘다.
+판의 seconds는 레코드별 시간의 합이다(이어 돌린 사이는 빠진다). VRAM 최대는 구간별 최대 중 큰 값이다.
+
 사용 (저장소 루트, CUDA 환경 — 공식 summarize 실행과 같은 Python·패키지 경로):
     python -B reports/20261207_PM_m6_body_summary/body_summary.py --date 2026-12-04 --input <근거 JSONL> \\
         --excerpts <excerpts.jsonl> --model-dir <qwen3-1.7b-70d244c> --extra-path <pydeps> --out <출력 폴더>
@@ -30,6 +35,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -215,6 +221,76 @@ def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+SAVE_EVERY = 600       # 초. 중간 저장 간격 (PM 요청 12/8: 약 10분에 한 번)
+SAME_RUN = ("date", "input_sha256", "excerpts_sha256", "code_commit", "summarize_sha256", "model", "revision")
+
+
+def _read_partial(path: Path, records: list[dict], stamp: dict) -> list[dict]:
+    """중간 저장 파일을 읽는다. 쓰다 꺼진 마지막 줄은 버린다. 다른 입력·코드·판으로 쓴 파일이면 멈춘다."""
+    if not path.exists():
+        return []
+    lines = path.read_text(encoding="utf-8").splitlines()
+    done = []
+    for n, line in enumerate(lines):
+        try:
+            done.append(json.loads(line))
+        except json.JSONDecodeError:
+            if n != len(lines) - 1:
+                raise
+    for i, row in enumerate(done):
+        if row["stamp"] != stamp or row["i"] != i or i >= len(records) or row["ticker"] != records[i]["ticker"]:
+            raise SystemExit(f"{path}: 다른 입력·코드·판의 중간 저장이다 ({i + 1}번째 줄). 지우거나 새 --out을 쓴다")
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in done), encoding="utf-8")
+    tmp.replace(path)
+    return done
+
+
+def run_arm_checkpointed(arm: str, records: list[dict], generate, bodies: dict[str, str] | None, calls: list,
+                         folder: Path, date: str, stamp: dict, peak=lambda: (None, None),
+                         save_every: float = SAVE_EVERY, clock=time.time) -> list[dict]:
+    """run_arm을 레코드 하나씩 부르고, save_every초가 지날 때마다 끝난 레코드를 중간 저장 파일에 덧붙인다.
+
+    다시 실행하면 저장된 레코드는 건너뛰고 이어 돌린다. 공식 summarize_records는 레코드마다 따로 생성하고
+    레코드끼리 상태를 나누지 않으므로, 이어 돌린 출력은 한 번에 돌린 출력과 같다(탐욕 디코딩).
+    Python 예외(Ctrl+C 포함)로 멈추면 그때까지 끝난 레코드를 저장한다. 전원이 꺼지면 마지막 저장 뒤 것은 잃는다.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{date}.partial.jsonl"
+    done = _read_partial(path, records, stamp)
+    if done:
+        print(f"{arm}: 중간 저장 {len(done)}/{len(records)}건에서 이어 돌림", flush=True)
+    segment = 1 + max((row["segment"] for row in done), default=0)
+    pending: list[dict] = []
+
+    def save():
+        if pending:
+            with path.open("a", encoding="utf-8") as fh:
+                fh.write("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in pending))
+                fh.flush()
+                os.fsync(fh.fileno())
+            done.extend(pending)
+            pending.clear()
+
+    last = clock()
+    try:
+        for i in range(len(done), len(records)):
+            before, start = len(calls), clock()
+            out, report = run_arm(arm, [records[i]], generate, bodies)
+            alloc, reserved = peak()
+            pending.append({"i": i, "ticker": records[i]["ticker"], "segment": segment,
+                            "sec": round(clock() - start, 2), "record": out[0], "report": report[0],
+                            "calls": calls[before:], "max_memory_allocated": alloc,
+                            "max_memory_reserved": reserved, "stamp": stamp})
+            if clock() - last >= save_every:
+                save()
+                last = clock()
+                print(f"{arm}: 중간 저장 {len(done)}/{len(records)}건", flush=True)
+    finally:
+        save()
+    return done
+
+
 def _instrument(generate, tok, calls: list):
     """생성 함수는 그대로 두고 입력·출력 토큰 수와 시간만 잰다(출력 토큰은 디코딩 글자를 다시 토큰화한 추정)."""
     def wrapped(messages):
@@ -257,24 +333,41 @@ def main(argv=None) -> int:
            "decoding": "greedy, enable_thinking=False", "torch": torch.__version__,
            "transformers": transformers.__version__, "gpu": torch.cuda.get_device_name(0),
            "model_loaded_bytes": torch.cuda.memory_allocated(), "arms": {}}
+    meta_path = args.out / "run_meta.json"
+    if meta_path.exists():                       # 앞 실행이 판 몇 개를 끝내고 꺼졌다
+        prev = json.loads(meta_path.read_text(encoding="utf-8"))
+        if [prev.get(k) for k in SAME_RUN] != [run[k] for k in SAME_RUN]:
+            raise SystemExit(f"{meta_path}: 날짜·입력·발췌·코드가 다른 실행 기록이 있다. 새 --out을 쓴다")
+        run["arms"], run["git_dirty"] = prev["arms"], prev["git_dirty"] or run["git_dirty"]
     for arm in args.arms.split(","):
+        folder, limit = args.out / arm, ARM_MAX_NEW_TOKENS.get(arm, S.MAX_NEW_TOKENS)
+        output = folder / f"{args.date}.jsonl"
+        if arm in run["arms"] and output.exists() and _sha(output) == run["arms"][arm]["output_sha256"]:
+            print(f"{arm}: 실행 기록에 끝난 판으로 있음 → 건너뜀", flush=True)
+            continue
         calls: list = []
         torch.cuda.reset_peak_memory_stats()
-        start = time.time()
-        out, report = run_arm(arm, records, _instrument(generate, tok, calls), bodies)
-        seconds = round(time.time() - start, 1)
+        stamp = {"arm": arm, "date": args.date, "input_sha256": run["input_sha256"],
+                 "excerpts_sha256": run["excerpts_sha256"], "code_commit": commit,
+                 "git_dirty": bool(dirty.strip()), "max_new_tokens": limit}
+        done = run_arm_checkpointed(arm, records, _instrument(generate, tok, calls), bodies, calls, folder,
+                                    args.date, stamp,
+                                    peak=lambda: (torch.cuda.max_memory_allocated(), torch.cuda.max_memory_reserved()))
+        out, report = [row["record"] for row in done], [row["report"] for row in done]
+        seconds = round(sum(row["sec"] for row in done), 1)     # 레코드별 시간의 합 (이어 돌린 사이는 빠진다)
         meta = {"date": args.date, "input": str(args.input), "model": S.MODEL_ID, "revision": S.MODEL_REVISION,
-                "max_new_tokens": ARM_MAX_NEW_TOKENS.get(arm, S.MAX_NEW_TOKENS),
-                "decoding": "greedy, enable_thinking=False", "seconds": seconds,
+                "max_new_tokens": limit, "decoding": "greedy, enable_thinking=False", "seconds": seconds,
                 "arm": arm}
-        path = S.write_outputs(args.date, out, report, meta, args.out / arm)
+        path = S.write_outputs(args.date, out, report, meta, folder)
         run["arms"][arm] = {"seconds": seconds, "output_sha256": _sha(path),
-                            "max_memory_allocated": torch.cuda.max_memory_allocated(),
-                            "max_memory_reserved": torch.cuda.max_memory_reserved(),
-                            "max_new_tokens": ARM_MAX_NEW_TOKENS.get(arm, S.MAX_NEW_TOKENS), "calls": calls}
+                            "max_memory_allocated": max((row["max_memory_allocated"] for row in done), default=0),
+                            "max_memory_reserved": max((row["max_memory_reserved"] for row in done), default=0),
+                            "max_new_tokens": limit, "calls": [c for row in done for c in row["calls"]],
+                            "segments": len({row["segment"] for row in done}), "save_every_sec": SAVE_EVERY}
+        meta_path.write_text(json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")   # 판마다 쓴다
+        (folder / f"{args.date}.partial.jsonl").unlink()
         counts = {m: sum(r["method"] == m for r in report) for m in sorted({r["method"] for r in report})}
         print(f"{arm}: {len(out)}건 {counts} {seconds}초 → {path}", flush=True)
-    (args.out / "run_meta.json").write_text(json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
     return 0
 
 

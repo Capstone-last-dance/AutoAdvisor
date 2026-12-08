@@ -218,6 +218,22 @@ def test_other_arms_use_v1_runner():
         assert out == expected_out and [r["method"] for r in report] == [r["method"] for r in expected_report]
 
 
+def test_checkpointed_runner_uses_v2_arm(tmp_path, monkeypatch):
+    """v2 실행은 B.run_arm을 run_arm_v2로 바꿔 끼운다. 중간 저장 경로도 그 함수를 불러야 한다."""
+    monkeypatch.setattr(B, "run_arm", V.run_arm_v2)
+    rec = record("주요사항보고서(자기주식처분결정)")
+    bodies = bodies_for(rec, "1. 처분예정주식(주) | 보통주식 | 59,880")
+    answer = "처분예정주식 59,880주인 자기주식 처분 결정을 공시했다 [1]."
+    expected_out, expected_report = V.run_arm_v2("body_v2", [rec], Fake(answer), bodies)
+    stamp = {"arm": "body_v2"}
+    fake = Fake(answer)
+    done = B.run_arm_checkpointed("body_v2", [rec], fake, bodies, [], tmp_path, "2026-12-04", stamp)
+    assert fake.seen[0][0]["content"] == V.SYSTEM_BODY_V2
+    assert [row["record"] for row in done] == expected_out
+    assert [row["report"]["method"] for row in done] == [r["method"] for r in expected_report] == ["llm"]
+    assert S.MAX_NEW_TOKENS == 160
+
+
 def test_title_words_do_not_count_as_labels():
     """12/4 067310: 공시일(11/20)이 본문 'IR 자료게재 | 게재일시' 줄에도 있어, 제목의 'IR'이 항목명으로 통과했었다."""
     rec = record("기업설명회(IR)개최")                                    # 공시일 2026-11-21
