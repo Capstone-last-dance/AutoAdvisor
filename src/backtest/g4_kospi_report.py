@@ -13,6 +13,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from src.backtest import metrics as m5
+
 
 ROOT = Path(__file__).resolve().parents[2]
 B = ROOT / "reports" / "20261118_B_buffer_wf"
@@ -22,14 +24,6 @@ C12 = ROOT / "reports" / "20261201_C_c12_dec39_v2"
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _cagr(start: float, end: float, n: int) -> float:
-    return float((end / start) ** (252 / n) - 1)
-
-
-def _ir(values: np.ndarray) -> float:
-    return float(values.mean() / values.std(ddof=1) * np.sqrt(52))
 
 
 def calculate() -> dict:
@@ -58,13 +52,14 @@ def calculate() -> dict:
     old_return = old_bm[1:] / old_bm[:-1] - 1
     new_return = new_bm[1:] / new_bm[:-1] - 1
     old_active = rows["a_k"].to_numpy(dtype=float)
-    if abs(_ir(old_active) - old["overall"]["buffer_full"]["ir"]) > 1e-12:
+    old_ir = m5.information_ratio(old_active)
+    if old_ir is None or abs(old_ir - old["overall"]["buffer_full"]["ir"]) > 1e-12:
         raise ValueError("Original weekly IR does not reproduce C-10")
     new_active = old_active + old_return - new_return
 
     n = len(b_nav) - 1
     portfolio_cagr = old["overall"]["buffer_full"]["cagr"]
-    kospi_cagr = _cagr(float(new_bm[0]), float(c_nav["kospi"].iloc[-1]), n)
+    kospi_cagr = m5.cagr([new_bm[0], c_nav["kospi"].iloc[-1]], trading_days=n)
     official_kospi = fixed["metrics"]["strategies"]["kospi"]["2016_2025"]
     if abs(kospi_cagr - official_kospi["cagr"]) > 1e-12:
         raise ValueError("KOSPI composite CAGR does not reproduce C-12")
@@ -72,11 +67,14 @@ def calculate() -> dict:
     if not cost_nav.index.equals(b_nav.index):
         raise ValueError("2x-cost calendar differs")
     double_cagr = old["double_cost"]["cagr"]
-    if abs(_cagr(1.0, float(cost_nav.iloc[-1, 0]), n) - double_cagr) > 1e-12:
+    replayed_double_cagr = m5.cagr([1.0, cost_nav.iloc[-1, 0]], trading_days=n)
+    if abs(replayed_double_cagr - double_cagr) > 1e-12:
         raise ValueError("2x-cost result does not reproduce C-10")
     mdd = old["overall"]["buffer_full"]["mdd"]
     bm_mdd = official_kospi["mdd"]
-    ir = _ir(new_active)
+    ir = m5.information_ratio(new_active)
+    if ir is None:
+        raise ValueError("KOSPI composite weekly IR is undefined")
     excess = portfolio_cagr - kospi_cagr
     double_excess = double_cagr - kospi_cagr
     checks = {
