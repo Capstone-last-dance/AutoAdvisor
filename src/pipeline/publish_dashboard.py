@@ -44,7 +44,7 @@ CODE_DIRS = ("app", ".streamlit")   # .streamlit은 추적되는 파일(config.t
 MANAGED = ("app", "src", "configs", "signals", "positions", "alerts", "evidence", "data", "reports",
            "forward_log.csv", "requirements.txt", ".streamlit/config.toml")
 # Cloud에 설치할 패키지 (requirements.txt의 고정 버전을 그대로 쓴다)
-PACKAGES = ("numpy", "pandas", "pyarrow", "streamlit", "PyYAML")
+PACKAGES = ("numpy", "pandas", "pyarrow", "streamlit", "altair", "PyYAML")
 
 
 class PublishError(RuntimeError):
