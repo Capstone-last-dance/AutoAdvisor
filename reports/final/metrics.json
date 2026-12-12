@@ -1,0 +1,498 @@
+{
+  "classification": "C official gate evidence (2016-2025) and separate exploratory presentation NAV (2016-2026)",
+  "project_success": false,
+  "project_success_basis": "configs/prereg.yaml project_success=[G0,G1,G2]; G1 and G2 failed",
+  "g6_status": "weekly_replacement_reported_original_cadence_unchecked",
+  "g6_weekly_detail": {
+    "classification": "weekly-cadence replacement experiment; original G6 daily/5-day/20-day cadence not tested",
+    "benchmark": "KOSPI composite price index; labels retain original KOSPI200 definition",
+    "signal_and_rebalance": "weekly for h=1,5,20; top-20 equal weight; no buffer, M8 or M9",
+    "costs": "gross zero; net prereg costs; common C execution engine",
+    "cash_return": "zero per prereg M5; no target cash except rejected orders",
+    "results": {
+      "h1_gross": {
+        "source": "A-09 train_ranker, 10 walk-forward folds, weekly dates",
+        "signal_count": 520,
+        "weekly_active_samples": 519,
+        "first_fill": "2016-01-11",
+        "last_signal": "2025-12-26",
+        "last_nav_day": "2025-12-30",
+        "annual_excess": -0.041193391885136155,
+        "cagr": 0.044642438369474124,
+        "mdd": 0.5607054894481255,
+        "ir": -0.13168531914057824,
+        "annual_turnover": 43.76204187643342,
+        "final_nav": 1.5279416867777904
+      },
+      "h1_net": {
+        "source": "A-09 train_ranker, 10 walk-forward folds, weekly dates",
+        "signal_count": 520,
+        "weekly_active_samples": 519,
+        "first_fill": "2016-01-11",
+        "last_signal": "2025-12-26",
+        "last_nav_day": "2025-12-30",
+        "annual_excess": -0.2194625921174067,
+        "cagr": -0.13362676186279643,
+        "mdd": 0.8136935460177989,
+        "ir": -1.2930128047851217,
+        "annual_turnover": 43.7770122192934,
+        "final_nav": 0.24850964816278512
+      },
+      "h5_gross": {
+        "source": "A-09 train_ranker, 10 walk-forward folds, weekly dates",
+        "signal_count": 520,
+        "weekly_active_samples": 519,
+        "first_fill": "2016-01-11",
+        "last_signal": "2025-12-26",
+        "last_nav_day": "2025-12-30",
+        "annual_excess": 0.04949464360918099,
+        "cagr": 0.13533047386379127,
+        "mdd": 0.4363847275110908,
+        "ir": 0.38427949955578533,
+        "annual_turnover": 41.63798444348161,
+        "final_nav": 3.4279639429130087
+      },
+      "h5_net": {
+        "source": "A-09 train_ranker, 10 walk-forward folds, weekly dates",
+        "signal_count": 520,
+        "weekly_active_samples": 519,
+        "first_fill": "2016-01-11",
+        "last_signal": "2025-12-26",
+        "last_nav_day": "2025-12-30",
+        "annual_excess": -0.1320293888505779,
+        "cagr": -0.04619355859596763,
+        "mdd": 0.6608533174523382,
+        "ir": -0.5874502683855327,
+        "annual_turnover": 41.66694358180011,
+        "final_nav": 0.6318791483801187
+      },
+      "h20_gross": {
+        "source": "A-07 official v7 weekly predictions",
+        "signal_count": 520,
+        "weekly_active_samples": 519,
+        "first_fill": "2016-01-11",
+        "last_signal": "2025-12-26",
+        "last_nav_day": "2025-12-30",
+        "annual_excess": -0.026185943809024392,
+        "cagr": 0.05964988644558589,
+        "mdd": 0.5003095866150514,
+        "ir": -0.016795318890152466,
+        "annual_turnover": 32.3514085737329,
+        "final_nav": 1.7548298034321586
+      },
+      "h20_net": {
+        "source": "A-07 official v7 weekly predictions",
+        "signal_count": 520,
+        "weekly_active_samples": 519,
+        "first_fill": "2016-01-11",
+        "last_signal": "2025-12-26",
+        "last_nav_day": "2025-12-30",
+        "annual_excess": -0.1598221466975941,
+        "cagr": -0.07398631644298381,
+        "mdd": 0.7122658415160983,
+        "ir": -0.7763600728452669,
+        "annual_turnover": 32.38857066027165,
+        "final_nav": 0.4742167262377277
+      }
+    },
+    "h1_net_excess_positive": false,
+    "h1_net_excess_hypothesis_met": true,
+    "inputs_sha256": {
+      "A_v7_signals": "010cadd58c4d3bac099382761af34587a6552f67db0f7a1805d6895cb07890ae",
+      "KOSPI_composite": "cef78d8a7ee472e25993244ccf7f529fc564426a90169af05f92c7e57358b8c6",
+      "prereg": "26a90394ae818609395cd0574ddd0b28989bf2ddef33a9f5a967de33d39ecd01",
+      "A_v7_features": "45f86be38f8a0412837fe46bd97fc81544ddb74ee33428f93554236b22ecba8f",
+      "trading_calendar": "378fdedd66554b33f58ecf2e3a6c784f71b4b22f061b470a90fde3fe1138b424",
+      "label_end_dates": "dc610a7905da2e03c9dd610cd74d54a3895636efbd2a5073c5b758266aa59b25",
+      "market/prices": "e735be46c5ca1685f922d0c8ee78f2129d8c8256bb6cfd9181723ccd0b01b5a5",
+      "market/status": "40812ae37f997ef5dd0b42fc2f453a15839cd9d0f4967d1b9d37fdad7e7363b3",
+      "market/index": "ce9ffb646c4723fe067c76eaba90a526683444369ac7ab43e53684e662e9300e",
+      "market/delisted": "fc14a9183780605617f72fa784f785b4ae0635fbbef46c0d7225cc539478a54c",
+      "market/delisted_reused": "a73192de4525b05e626bd24bff5dc30e205546d6ed963bbaf5f9c1ff7ce80a25",
+      "labels/2011": "745fcb9acb6e9b0f9d8b24d424490c062da7967711d780dc1379f7955a19aa00",
+      "labels/2012": "930f13694bba721a2d939c11f1ceb5cdc53ca9f6ce5cf28c0f775b2483b56dcd",
+      "labels/2013": "628057d034f55ee4d118069de4aaeb669366630538c9e9425b8a69815cf524fa",
+      "labels/2014": "6c1ee60a2e83a19c49c082f69922eb937e370dd7cb85d72bfcb7dff86a29f700",
+      "labels/2015": "5b8554d8f940d014967e45df699bed9861a89f93ff8bed7040b15e09d87e10bb",
+      "labels/2016": "b35bb55c99cae612aeb5a11fe2be553fcb4e60416e260820cfd1dae0b5cee83b",
+      "labels/2017": "b1163df4e6fe5c11de68f20adfbe598a8a880a42fe3f266630d1ca2f32d95841",
+      "labels/2018": "77fbeb2742a5712ecc0d3b799e9f33a5cd26f2e9fc79a15ab33955781dff6115",
+      "labels/2019": "59cbeb8a940d769bec2491b75723566e2bafdfc0104714ec311e3364b2f198d4",
+      "labels/2020": "e6d1e575b9925a965331394395a094b54bd5e181bdcaf3caa7e8a41a69660a34",
+      "labels/2021": "1b086f629510f7542e64fe1df02da93dce4e8888245d0aff5d98049a74a57e58",
+      "labels/2022": "7e253f7b4bf063f14ec817c6ff0d6869d0ee5b7e51ed790cd1c8f56ebfaa2281",
+      "labels/2023": "cdb0f742c613179b239977114222d9b1fc62d6f450f9272c3862092142711a11",
+      "labels/2024": "6e9d8a76d1d461259aded0207d03e8a1a174bd0cd2ad0bf366494d33ef843eca",
+      "labels/2025": "a7d9a8a4f7188b7fa49b506fb5b0e4c11faa282d1742fea7f171acc11d805a03",
+      "trained/h1/2016": "f44e432fdceedc5f464bdb634e94432da7836585e1b3ebee11f85cce47cddcad",
+      "trained/h1/2017": "54deb299e5e60f3546557929c6c2023062c29cd465fcfcaad8c0def1bfd79b69",
+      "trained/h1/2018": "511f20cdcfe19cacf72bde1fcd354d779441ae0662219a4ad4e3709c69deeb9c",
+      "trained/h1/2019": "e00d4c8e73e5741b30eb6f6911582c51dca8314257d16aee251d3f85e7e54aa6",
+      "trained/h1/2020": "cd94317243191fdbd9f4893ab2dac725da18a253413208289af72404157bbd2e",
+      "trained/h1/2021": "97ce974e226166891bd8848fb334de114c32117b627273dd428c87565cb3e1d6",
+      "trained/h1/2022": "7ca5998363d5d11fe4dc065d7e0cf627103bb9525245f4248807136d897dc633",
+      "trained/h1/2023": "8b38191f48f5fb163d4a7309284480f16a6c1c6b1790c9e74a8bf44948858d3d",
+      "trained/h1/2024": "6fbf8caf0b5afc6dec1e680ce0e4ac0ab1e13eddd8880f485fabd5620e04167b",
+      "trained/h1/2025": "2553a448148005f3e219ea5f508d7fb5f27b7f915f1aa54d2f6f9c184486a41d",
+      "trained/h5/2016": "e4b7d18fe0d195fb23425df504f6857ee96b6867170745ed4ce6c64350110b75",
+      "trained/h5/2017": "4e19441b29caf7369f3e635990520452ec4773fd58101a93ca7085580c87a45c",
+      "trained/h5/2018": "3b595864a693649ed04e1483ac19fe0269dacb2cdba149ac331fb8dc2b109efd",
+      "trained/h5/2019": "ab2c86b737ecb83413839d8ac477641905c6643dda213c08f932ba87e5edcb4d",
+      "trained/h5/2020": "4f18bd3cb3095c4910c564d11d5e5008a47d3f6225dc317cdabf0db93df353be",
+      "trained/h5/2021": "63c453b71823986c7acd1b62a6182a56205f4982733d6f0d16019a6ba02784f2",
+      "trained/h5/2022": "06190292bf7dda84ef44d8846c5d0f9436639818938091f85a17819e4c39f80d",
+      "trained/h5/2023": "74e95fa7e0bb02d5707c6e8f70739d870b67c57a68c7287a8b67194d4d95fe2f",
+      "trained/h5/2024": "25aa7e9ee56ba690ebb08389b4f8b7a324458520cb1bedb92c516cac569cd949",
+      "trained/h5/2025": "ee5dee43f42699bca82ff2dee90885427d5a5d271e5bf1f576e69005171b5399"
+    }
+  },
+  "kpi": [
+    {
+      "gate": "G0",
+      "kpi": "목표 비중 위반",
+      "value": "0건 (8판·520주)",
+      "threshold": "0건",
+      "verdict": "달성",
+      "note": "M8 off 판은 R-06 예외; B-07 positions"
+    },
+    {
+      "gate": "G1",
+      "kpi": "AUC 기준선 대비 개선",
+      "value": "-0.226%p",
+      "threshold": "≥ +3%p",
+      "verdict": "미달",
+      "note": "lift 2.677은 ≥2.0 충족"
+    },
+    {
+      "gate": "G2",
+      "kpi": "개인 행동 프록시 MDD 감소",
+      "value": "13.96%",
+      "threshold": "≥ 20%",
+      "verdict": "미달",
+      "note": "HAC t=-1.639; 기준 ≤−3"
+    },
+    {
+      "gate": "G3",
+      "kpi": "순위 IC 기준선 대비 개선",
+      "value": "-0.0043",
+      "threshold": "≥ +0.01",
+      "verdict": "미달",
+      "note": "평균 IC 0.0684는 ≥0.03 충족"
+    },
+    {
+      "gate": "G4",
+      "kpi": "코스피 200 대비 연 초과수익",
+      "value": "-18.16%p",
+      "threshold": "≥ +3%p",
+      "verdict": "미달",
+      "note": "IR -1.081; 코스피 종합 보조 비교 -16.29%p (IR -1.026); MDD·2배 비용도 미달"
+    },
+    {
+      "gate": "G5",
+      "kpi": "RL − 버퍼 IR",
+      "value": "-0.035",
+      "threshold": "≥ +0.10",
+      "verdict": "미달",
+      "note": "대체 기준 회전율 비 0.782 > 0.7"
+    },
+    {
+      "gate": "G6",
+      "kpi": "h=1·5·20 주간 예측 기간 비교",
+      "value": "h1 -21.95%p; h5 -13.20%p; h20 -15.98%p",
+      "threshold": "보고 전용",
+      "verdict": "변경 실험",
+      "note": "세 기간 모두 주간 리밸런싱; 원 명세의 일별·5일·20일 간격 G6과 구분"
+    },
+    {
+      "gate": "G7",
+      "kpi": "M8·M9 적용 MDD 상대 감소",
+      "value": "-8.29%",
+      "threshold": "≥ 25%",
+      "verdict": "미달",
+      "note": "CAGR 양보 3.29%p > 허용 2%p"
+    }
+  ],
+  "g4_detail": {
+    "official_kospi200": {
+      "run_id": "20261123_C_c10_v7_final",
+      "classification": "C-10 preregistered 2016-2025 v7; no 2026 holdout",
+      "input_sha256": {
+        "metrics.json": "948c20a927d5816076ce540cf82882fbd76ec029bf59888036c95f197b387df9",
+        "daily_nav.csv": "76ce6bec71c0079474d06a7e24cf2bc41fe55874b1d61a078b436c19cfae53e8",
+        "weekly_excess.csv": "f9dc49eea79b4280ae188f0b6d90b38b9020a74f313aa912b17ca0a898e66fa3",
+        "prereg.yaml": "ed4ddd1f3ee1b880a9cd0adbe73f8f672ba6a2af2b0dd2b0c5b9e1cff53250ac",
+        "positions/wf_20261118_B_buffer_wf_full.parquet": "ae882a1681dfc39e81894bb0d05d1d173a82aef4d5d6a29db927942d35a2123f",
+        "positions/wf_20261118_B_buffer_wf_no_exposure.parquet": "001fb33032967df8e147be4e4ee204baba44f4a442f37f2990dc8ad41c8c55d4",
+        "positions/wf_20261118_B_buffer_wf_off.parquet": "c965e27c1a91332b7abdc75c4d32fc287c5acd897088f6d24f92b04c2ba2545b"
+      },
+      "overall": {
+        "buffer_full": {
+          "portfolio": "buffer_full",
+          "first_day": "2016-01-11",
+          "last_day": "2025-12-30",
+          "base_day": "first_fill_pretrade",
+          "daily_returns": 2446,
+          "return": -0.5407723390929862,
+          "bm_return": 1.625222024866785,
+          "cagr": -0.07704543691763588,
+          "bm_cagr": 0.1045483388559667,
+          "annual_excess": -0.18159377577360258,
+          "mdd": 0.6871119983696123,
+          "bm_mdd": 0.4118584540920225,
+          "capture_ratio": -0.3327375157479248,
+          "weeks": 519,
+          "ir": -1.081460623361016
+        },
+        "buffer_no_exposure": {
+          "portfolio": "buffer_no_exposure",
+          "first_day": "2016-01-11",
+          "last_day": "2025-12-30",
+          "base_day": "first_fill_pretrade",
+          "daily_returns": 2446,
+          "return": -0.36060475283134563,
+          "bm_return": 1.625222024866785,
+          "cagr": -0.04503088679681355,
+          "bm_cagr": 0.1045483388559667,
+          "annual_excess": -0.14957922565278026,
+          "mdd": 0.6300104548008623,
+          "bm_mdd": 0.4118584540920225,
+          "capture_ratio": -0.22188030146890447,
+          "weeks": 519,
+          "ir": -0.6602662046171708
+        },
+        "buffer_off": {
+          "portfolio": "buffer_off",
+          "first_day": "2016-01-11",
+          "last_day": "2025-12-30",
+          "base_day": "first_fill_pretrade",
+          "daily_returns": 2446,
+          "return": -0.3547694124799259,
+          "bm_return": 1.625222024866785,
+          "cagr": -0.0441366362847645,
+          "bm_cagr": 0.1045483388559667,
+          "annual_excess": -0.1486849751407312,
+          "mdd": 0.6345323002766347,
+          "bm_mdd": 0.4118584540920225,
+          "capture_ratio": -0.21828981336196535,
+          "weeks": 519,
+          "ir": -0.6537204188124375
+        }
+      },
+      "g4_checks": {
+        "annual_excess": false,
+        "ir": false,
+        "mdd": false,
+        "double_cost_excess": false
+      },
+      "g4_passed": false,
+      "double_cost": {
+        "ir": -1.6285400442686082,
+        "cagr": -0.15544051031180983,
+        "annual_excess": -0.25998884916777654,
+        "mdd": 0.8596621087967348,
+        "annual_turnover": 21.231479383588656,
+        "mean_cash": 0.11732642140769292,
+        "weeks": 519,
+        "trading_days": 2446,
+        "first_fill": "2016-01-11",
+        "last_day": "2025-12-30",
+        "final_nav": 0.19402046797603187,
+        "last_turnover": 0.044558091285160965,
+        "excess_positive": false,
+        "base_nav_max_abs_diff": 6.8833827526759706e-15,
+        "market_sha256": {
+          "prices": "e735be46c5ca1685f922d0c8ee78f2129d8c8256bb6cfd9181723ccd0b01b5a5",
+          "status": "40812ae37f997ef5dd0b42fc2f453a15839cd9d0f4967d1b9d37fdad7e7363b3",
+          "index": "ce9ffb646c4723fe067c76eaba90a526683444369ac7ab43e53684e662e9300e",
+          "delisted": "fc14a9183780605617f72fa784f785b4ae0635fbbef46c0d7225cc539478a54c",
+          "delisted_reused": "a73192de4525b05e626bd24bff5dc30e205546d6ed963bbaf5f9c1ff7ce80a25"
+        },
+        "alerts_sha256": "f537cc819973b84a84ca1ed545288795a35d225d731fdb472726cdd14166ddc9"
+      },
+      "double_cost_status": "complete",
+      "period_rows": 21,
+      "stress_rows": 6
+    },
+    "auxiliary_kospi_composite": {
+      "classification": "G4 benchmark replacement; fixed 2016-2025 v7 buffer_full",
+      "benchmark": "KOSPI composite price index",
+      "trading_days": 2446,
+      "weekly_samples": 519,
+      "first_fill": "2016-01-11",
+      "last_close": "2025-12-30",
+      "buffer_cagr": -0.07704543691763588,
+      "benchmark_cagr": 0.08583583025461028,
+      "annual_excess": -0.16288126717224616,
+      "ir": -1.0260093583812866,
+      "buffer_mdd": 0.6871119983696123,
+      "benchmark_mdd": 0.4389786736150936,
+      "double_cost_cagr": -0.15544051031180983,
+      "double_cost_annual_excess": -0.2412763405664201,
+      "checks": {
+        "annual_excess": false,
+        "ir": false,
+        "mdd": false,
+        "double_cost_excess": false
+      },
+      "passed": false,
+      "inputs_sha256": {
+        "reports\\20261118_B_buffer_wf\\daily_nav.csv": "76ce6bec71c0079474d06a7e24cf2bc41fe55874b1d61a078b436c19cfae53e8",
+        "reports\\20261118_B_buffer_wf\\weekly_excess.csv": "f9dc49eea79b4280ae188f0b6d90b38b9020a74f313aa912b17ca0a898e66fa3",
+        "reports\\20261123_C_c10_v7_final\\metrics.json": "75de8a5ec7306446dcfd3d0928b6093236d09368838225a62ec369f6431e9fbe",
+        "reports\\20261123_C_c10_v7_final\\double_cost_nav.csv": "b1d754523f868331414e682eff62702c1e05ccef43adc2ba35f56a5b8cb7ce01",
+        "reports\\20261201_C_c12_dec39_v2\\daily_nav_chained.csv": "a95974746f23b791fd01488298f502681a556abac1f3c6a41b0526f404739f8b",
+        "reports\\20261201_C_c12_dec39_v2\\metrics.json": "f90b339ac43aefe199dab073746a577549b601c63456734c4aade206f3a2c375"
+      }
+    }
+  },
+  "presentation_performance": {
+    "nw_cap": {
+      "2016_2025": {
+        "start": "2016-01-11",
+        "end": "2025-12-30",
+        "trading_days": 2446,
+        "cumulative_return": 0.7332584090595216,
+        "cagr": 0.058300438628658746,
+        "mdd": 0.16405500885400126,
+        "sharpe_vs_cd91": 0.510871640443991,
+        "final_nav": 1.7332584090595216,
+        "annual_turnover": 3.225607118580211
+      },
+      "2026": {
+        "start": "2026-01-05",
+        "end": "2026-11-27",
+        "trading_days": 220,
+        "cumulative_return": 0.04487164423562451,
+        "cagr": 0.051564061677959794,
+        "mdd": 0.12104372740812297,
+        "sharpe_vs_cd91": 0.2115631844582657,
+        "final_nav": 1.0448716442356245
+      },
+      "chained": {
+        "start": "2016-01-11",
+        "end": "2026-11-27",
+        "trading_days": 2666,
+        "cumulative_return": 0.811032563759245,
+        "cagr": 0.05774291872076809,
+        "mdd": 0.16405500885400126,
+        "sharpe_vs_cd91": 0.4475179874509449,
+        "final_nav": 1.811032563759245
+      }
+    },
+    "ew_kospi": {
+      "2016_2025": {
+        "start": "2016-01-11",
+        "end": "2025-12-30",
+        "trading_days": 2446,
+        "cumulative_return": 0.9246070285020849,
+        "cagr": 0.0697799162487851,
+        "mdd": 0.5060884634488023,
+        "sharpe_vs_cd91": 0.35403560226155467,
+        "final_nav": 1.9246070285020849
+      },
+      "2026": {
+        "start": "2026-01-05",
+        "end": "2026-11-27",
+        "trading_days": 220,
+        "cumulative_return": -0.10693129722846983,
+        "cagr": -0.12150185044668904,
+        "mdd": 0.31578726814431135,
+        "sharpe_vs_cd91": -0.3823934898776606,
+        "final_nav": 0.8930687027715302
+      },
+      "chained": {
+        "start": "2016-01-11",
+        "end": "2026-11-27",
+        "trading_days": 2666,
+        "cumulative_return": 0.7188063022893263,
+        "cagr": 0.052530050752776614,
+        "mdd": 0.5060884634488023,
+        "sharpe_vs_cd91": 0.2521667179362532,
+        "final_nav": 1.7188063022893263
+      }
+    },
+    "kospi": {
+      "2016_2025": {
+        "start": "2016-01-11",
+        "end": "2025-12-30",
+        "trading_days": 2446,
+        "cumulative_return": 1.2240241920162127,
+        "cagr": 0.08583583025461028,
+        "mdd": 0.4389786736150936,
+        "sharpe_vs_cd91": 0.43706171830474644,
+        "final_nav": 2.2240241920162127
+      },
+      "2026": {
+        "start": "2026-01-05",
+        "end": "2026-11-27",
+        "trading_days": 220,
+        "cumulative_return": 0.10278361061756303,
+        "cagr": 0.11858942897350011,
+        "mdd": 0.48461416087464537,
+        "sharpe_vs_cd91": 0.4377746948705148,
+        "final_nav": 1.102783610617563
+      },
+      "chained": {
+        "start": "2016-01-11",
+        "end": "2026-11-27",
+        "trading_days": 2666,
+        "cumulative_return": 1.4526174285724474,
+        "cagr": 0.08850198248997443,
+        "mdd": 0.48461416087464537,
+        "sharpe_vs_cd91": 0.38227497592911697,
+        "final_nav": 2.4526174285724474
+      }
+    },
+    "kospi_cash_mix": {
+      "2016_2025": {
+        "start": "2016-01-11",
+        "end": "2025-12-30",
+        "trading_days": 2446,
+        "cumulative_return": 0.5999357228634927,
+        "cagr": 0.049609455975488714,
+        "mdd": 0.17760996011318764,
+        "sharpe_vs_cd91": 0.43706171830474827,
+        "final_nav": 1.5999357228634927
+      },
+      "2026": {
+        "start": "2026-01-05",
+        "end": "2026-11-27",
+        "trading_days": 220,
+        "cumulative_return": 0.0874124303150059,
+        "cagr": 0.10074826227993783,
+        "mdd": 0.16839260341975015,
+        "sharpe_vs_cd91": 0.43777469487051823,
+        "final_nav": 1.087412430315006
+      },
+      "chained": {
+        "start": "2016-01-11",
+        "end": "2026-11-27",
+        "trading_days": 2666,
+        "cumulative_return": 0.7397899927467864,
+        "cagr": 0.053737979486049525,
+        "mdd": 0.17760996011318764,
+        "sharpe_vs_cd91": 0.40062497914681494,
+        "final_nav": 1.7397899927467864
+      }
+    }
+  },
+  "inputs_sha256": {
+    "reports/20261118_B_buffer_wf/metrics.json": "948c20a927d5816076ce540cf82882fbd76ec029bf59888036c95f197b387df9",
+    "reports/20261123_C_g1g3_v7_final/metrics.json": "3ea93f056ddbcd57a342fbda0680d46306030f39486383d53ceb95f787fbe28f",
+    "reports/20261123_C_g2_v7_final/metrics.json": "6c6c77423fe3bc975c52fa897de69a427be9874c8984000b253da9d0efcec36c",
+    "reports/20261118_C_g7_v7_check/metrics.json": "40662c3903de545d6ed7784725f15fb201874063aa4c81fe738b51cee2658ca1",
+    "reports/20261123_C_c10_v7_final/metrics.json": "75de8a5ec7306446dcfd3d0928b6093236d09368838225a62ec369f6431e9fbe",
+    "reports/20261123_C_c10_v7_final/periods.csv": "2c38595fa334ffa04b18048323e5cb6b5ab956de8424086cbd66917c7a983e7b",
+    "reports/20261201_C_c12_dec39_v2/metrics.json": "f90b339ac43aefe199dab073746a577549b601c63456734c4aade206f3a2c375",
+    "reports/20261201_C_c12_dec39_v2/daily_nav_chained.csv": "a95974746f23b791fd01488298f502681a556abac1f3c6a41b0526f404739f8b",
+    "reports/20261207_C_g6_weekly/metrics.json": "f64c1721f347c611c3a8bd399bc8e2fed9df6f0efdec144029e38170588ae37c",
+    "configs/prereg.yaml": "26a90394ae818609395cd0574ddd0b28989bf2ddef33a9f5a967de33d39ecd01"
+  },
+  "source_git_commits": {
+    "c10": "b368dee21ad8011bca99c0bc3ca6bf0d18e7c915",
+    "g1g3": "cf91fa8cb41c0b0b7168dd72fd730fdb8ab4435b\ndirty: True",
+    "g2": "cf91fa8cb41c0b0b7168dd72fd730fdb8ab4435b",
+    "g7": "131415bb4eeae7be25e86aa94d747c2fbb806ed5",
+    "c12": "b0a30e61153c06d49bb2105a245e22be992db29d"
+  }
+}
