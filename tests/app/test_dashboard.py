@@ -152,6 +152,18 @@ class SamplePagesTest(RootTest):
         self.assertEqual(page, b)
 
 
+    def test_forward_outcome_counts_er_only_rows(self):
+        # 11/06 기준선 기록처럼 포트폴리오 수익률 없이 ER 평균만 있는 주도 성과 기록으로 센다
+        path = self.tmp / "forward_log.csv"
+        log = pd.read_csv(path)
+        for col in ("mean_er_top20", "mean_er_flagged", "portfolio_return", "bm_return"):
+            log[col] = float("nan")
+        log.loc[0, ["mean_er_top20", "mean_er_flagged"]] = [0.08, 0.13]
+        log.to_csv(path, index=False)
+        at = self.open(APP / "pages" / "5_forward_test.py")
+        card = next(m.value for m in at.markdown if "성과 기록" in m.value)
+        self.assertRegex(card, r'성과 기록</div><div class="v">1<small>')
+
 class EmptyPagesTest(RootTest):
     def test_all_pages_open_without_data(self):
         for page in PAGES:
