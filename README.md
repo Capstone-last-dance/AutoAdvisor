@@ -428,7 +428,14 @@ fi
 | `models/final/` | A 최종 모델 파일과 `final_sha256.json` | A |
 | `data/raw/fred/` | B nw_cap의 미국 값(FRED) | 4단계가 실행 때 내려받는다 (`FRED_API_KEY`가 있으면 API, 없으면 공개 CSV) |
 
-`data/processed/`의 표는 주간 실행 1단계(M1)가 원본으로 갱신한다. 받은 뒤 [주간 기록 준비 점검](#주간-기록-준비-점검)으로 빠진 것이 없는지 확인한다.
+`data/processed/`의 표는 주간 실행 1단계(M1)가 원본으로 갱신한다. 단 업종 표 `sector`는 1단계가 만들지 않고 있던 표를 옮기기만 하므로, **새로 clone한 PC에서는 주간 실행 전에 아래를 한 번 돌린다** (D-10 리허설 12/13에서 이 순서 없이 1단계가 `sector.parquet` 없음으로 멈췄다).
+
+```bash
+python -m src.data.build_openapi --snapshot 2026-11-02 --start 2010-01-04 --end <신호일>   # data/processed 표 (10분쯤)
+python -m src.data.sector_kind --snapshot 2026-11-02                                       # 업종 표 (받아 둔 kind/ 원본을 쓴다)
+```
+
+그 뒤 [주간 기록 준비 점검](#주간-기록-준비-점검)으로 빠진 것이 없는지 확인한다. `data/processed/index.parquet`가 없으면 점검의 경보·공시 항목이 계산되지 않는다.
 
 ### 테스트
 
@@ -537,7 +544,7 @@ python -m src.pipeline.forward_outcome --date YYYY-MM-DD             # forward_l
 - 대상은 `forward_log.csv`의 정식 기록뿐이다. 신호·비중은 게시된 태그 `ft-*`에서 읽고, 라벨은 C `build_labels`로 그 신호일 하나만 메모리에서 계산한다(공용 `labels.parquet`는 고치지 않는다).
 - 접근 정책은 `configs/prereg.yaml`의 `holdout_signal_range`·`holdout_open_date`로 만든다. 비중이 있는 기록은 C 엔진으로 기록된 비중을 재생하고 PM M9 `engine_alerts`를 적용한다.
 - 사후 열 4개(`mean_er_top20`, `mean_er_flagged`, `portfolio_return`, `bm_return`)만 채우고 원래 신호·커밋 해시는 그대로 둔다. 값이 없으면 빈칸으로 두고 0으로 채우지 않는다. 결측 건수는 실행 로그에만 남긴다. 이미 채운 행은 다시 쓰지 않는다.
-- `data/processed`가 라벨 확정일까지 갱신돼 있어야 한다(주간 실행 1단계 뒤). 11/06은 라벨 확정일 12/7이라 12/12(토) 12/11 주간 실행 뒤에 돌리고, 비중 없는 주라 ER 평균 두 개만 채워진다. 바뀐 `forward_log.csv`는 PR로 main에 올린다.
+- `data/processed`가 라벨 확정일까지 갱신돼 있어야 한다(주간 실행 1단계 뒤). 11/06(라벨 확정일 12/7)은 12/8에 기록했다 (PR #137). 비중 없는 주라 ER 평균 두 개만 채워진다. 바뀐 `forward_log.csv`는 PR로 main에 올린다.
 - 비중이 있는 기록의 `bm_return`은 코스피 종합 수익이다 (DEC-39, C PR #100). A 파일 `files/A_files/A_kospi_plain_*/index_kospi_plain_*.parquet` 중 이름이 가장 늦은 것을 C `benchmark_close`로 넘기고, `--kospi PATH`로 바꿀 수 있다. 파일이 라벨 확정일까지 있어야 한다. 비중 없는 기록은 이 파일이 필요 없다.
 
 #### 일간 경보
@@ -586,7 +593,7 @@ streamlit run app/Home.py
   | `kpi.csv` | `gate`, `kpi`, `value`, `threshold`, `verdict` (선택 `note`) | KPI 판정 표 G0~G7, 한 줄에 지표 하나 |
   | `nav.csv` | `date`, `series`, `nav` | 일간 NAV. 포트폴리오·BM 등 series마다 날짜별 한 줄 |
   | `periods.csv` | `period`, `start`, `end` (선택 `description`) | 분석 구간 P1~P7 |
-- 배포는 Streamlit Community Cloud에 팀원 이메일로 접속을 제한한다 (Q-16). 설정은 D-08에서 한다.
+- 배포는 Streamlit Community Cloud에 한다 (Q-16, D-08). 처음에는 팀원 이메일로 접속을 제한했고, 12/8 팀 요청으로 공개로 바꿨다.
 
 실제 신호가 없을 때는 샘플 데이터로 화면을 확인한다. 샘플은 `_sample/`에만 만들어지고 Git에 올라가지 않는다. 생성기는 저장소 루트와 샘플이 아닌 기존 폴더에는 쓰지 않는다. 예전에 만든 `_sample/`이 거부되면 지우고 다시 만든다. alerts에 `generated_at` 열이 추가돼(D-06) 11/11 이전에 만든 `_sample/`은 대시보드가 읽지 못하므로 지우고 다시 만든다. 새 샘플은 경보가 없는 날에도 0행 경보 파일을 둔다.
 
