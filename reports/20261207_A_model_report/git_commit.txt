@@ -1,0 +1,3 @@
+591ef54052c51a6cbd390b0b1b5811641a2711cc
+source_run_id: 20261117_A_wfnews
+source_walk_forward_commit: d3c6684b01ebde0bfacabae965cb8f7e91fc5e3c
