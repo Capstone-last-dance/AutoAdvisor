@@ -103,6 +103,31 @@ def test_manifest_without_timezone_is_rejected(tmp_path):
         news.load_runs(CUTOFF, root=tmp_path)
 
 
+def test_december_11_accepts_only_the_approved_late_news_run(tmp_path):
+    start = pd.Timestamp("2026-11-16")
+    day = pd.Timestamp("2026-12-11")
+    cutoff = pd.Timestamp("2026-12-11T15:30:00+09:00")
+    tick = ticker(1)
+    write_run(tmp_path, "early", "2026-12-05T20:47:00+09:00",
+              [link(1, "2026-12-04", "가짜전자 인사 발표")],
+              [(tick, "2026-11-16", "2026-12-04")])
+    write_run(tmp_path, "20261211_PM_news_m6_increment1210", "2026-12-11T18:00:00+09:00",
+              [link(2, "2026-12-09", "가짜전자 공장 착공"), link(3, day, "신호일 기사")],
+              [(tick, "2026-12-05", "2026-12-10")])
+    write_run(tmp_path, "unapproved", "2026-12-11T17:00:00+09:00",
+              [link(4, "2026-12-10", "승인되지 않은 런 기사")],
+              [(tick, "2026-12-05", "2026-12-10")])
+
+    result = news.signal_day_news(day, start, cutoff, [tick], root=tmp_path)[tick]
+    assert result.status == news.COLLECTED
+    assert result.articles["title"].tolist() == ["가짜전자 공장 착공", "가짜전자 인사 발표"]
+    assert result.articles["available_at"].lt(cutoff).all()
+    assert news.load_runs(cutoff, root=tmp_path).run_ids == ["early"]
+    previous = news.signal_day_news(day - pd.Timedelta(days=1), start, cutoff - pd.Timedelta(days=1),
+                                    [tick], root=tmp_path)[tick]
+    assert previous.status == news.NOT_COLLECTED
+
+
 def test_window_boundaries_and_weekend_articles(tmp_path):
     before = WINDOW_START - pd.Timedelta(days=1)
     write_run(tmp_path, "run", ARCHIVE_READY, [
