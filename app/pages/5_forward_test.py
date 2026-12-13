@@ -10,6 +10,8 @@ REPO_URL = "https://github.com/Capstone-last-dance/AutoAdvisor"
 
 ui.start_page("forward test", "매주 신호를 장 마감 뒤 바로 커밋해, 결과를 보기 전에 신호가 고정됐음을 증명합니다.")
 
+OUTCOME_COLUMNS = ["mean_er_top20", "mean_er_flagged", "portfolio_return"]
+
 log = ui.read("forward_log")
 if log is None or log.empty:
     st.info("아직 forward test 기록이 없습니다.")
@@ -17,7 +19,10 @@ else:
     ui.cards([
         ("공식 기록", len(log), "건", "forward_log.csv", "green"),
         ("최근 신호일", log["signal_date"].max().strftime("%Y-%m-%d"), "", "커밋 해시로 생성 시점 고정", "blue"),
-        ("성과 기록", int(log["portfolio_return"].notna().sum()), "건", "신호 20거래일 뒤 라벨 확정 후 기록", "violet"),
+        # 성과는 ER 평균이나 포트폴리오 수익률 중 하나라도 있으면 기록된 것으로 센다
+        # (11/06 기준선 기록처럼 positions가 없는 주는 ER 평균만 있다).
+        ("성과 기록", int(log[OUTCOME_COLUMNS].notna().any(axis=1).sum()), "건",
+         "신호 20거래일 뒤 라벨 확정 후 기록", "violet"),
     ])
     ui.rules([
         ("무엇을 증명하나", "결과가 나오기 전에 신호를 고정했다는 것만 증명합니다. 성과가 좋다는 뜻이 아닙니다."),
