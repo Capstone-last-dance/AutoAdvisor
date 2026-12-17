@@ -10,8 +10,7 @@
 규칙
 - 시점: 빅카인즈 엑셀은 날짜만 준다. 이용 가능 시각은 기사 날짜 23:59:59 KST다(DEC-09). 그래서 신호일 t의 기사는
   t 15:30 KST 컷오프를 넘어 빠지고, 창 안의 주말·휴장일 기사는 들어간다. 창은 달력일 [t−19 거래일, t)이다.
-- 런: 공시(DEC-36)와 같이 다운로드가 t 15:30 KST 컷오프 전에 끝난 런만 쓴다. 컷오프 뒤에 받은 런은 기록 마감 전이어도
-  t의 근거를 바꾸지 않는다.
+- 런: 다운로드가 t 15:30 KST 전에 끝난 런을 쓴다. PM이 승인한 12/11 뉴스 증분은 해당 신호일의 근거에 추가한다.
 - 수집 범위: 쓸 수 있는 런들의 coverage가 창의 모든 달력일을 덮어야 그 종목의 뉴스를 "수집됨"으로 본다. 아니면
   "미수집"이다. 기사 0건과 미수집을 구분하고, 미수집이어도 M6를 멈추지 않는다(뉴스는 보조 근거).
 - 기사 풀: 빅카인즈 분석 제외 기사(`bk_excluded`), 통합 분류1이 스포츠인 기사(PM-09 v4 규칙), 리포트 출처로만 붙은
@@ -42,6 +41,9 @@ LINK_COLUMNS = ["news_id", "date", "ticker", "title", "press", "url", "category"
 COVERAGE_COLUMNS = ["ticker", "start", "end"]
 COLLECTED, NOT_COLLECTED = "collected", "not_collected"
 LIST_TICKERS = 3                                  # 수집 종목 이 수 이상에 붙은 기사는 나열형으로 본다
+_APPROVED_LATE_RUNS = {
+    "2026-12-11": ("20261211_PM_news_m6_increment1210",),
+}
 _OPINION = re.compile(r"매수|매도|추천|(?:가격|주가)\s*전망|목표\s*주?가|투자\s*의견|리포트")
 _BROKERS = ("유안타|메리츠|키움|대신|신한|NH|KB|하나|미래에셋|삼성|한화|DB|교보|하이|IBK|현대차|LS|유진|SK|다올|BNK|iM|"
             "부국|상상인|신영|흥국|케이프|DS|한국투자|한투|이베스트|리딩|한양|IM|코리아에셋|DAOL")
@@ -70,8 +72,9 @@ class NewsRuns:
     run_ids: list[str]
 
 
-def load_runs(download_cutoff: pd.Timestamp, root: Path | None = None) -> NewsRuns:
-    """다운로드가 `download_cutoff` 전에 끝난 뉴스 런을 합친다. 런이 없으면 빈 표다."""
+def load_runs(download_cutoff: pd.Timestamp, root: Path | None = None, *,
+              approved_late_runs: tuple[str, ...] = ()) -> NewsRuns:
+    """다운로드 마감 전 런과 해당 신호일에 별도 승인된 런을 합친다."""
     raw = (root or io.ROOT) / "data" / "raw"
     links, coverage, run_ids = [], [], []
     for manifest_path in sorted(raw.glob(RUN_GLOB)):
@@ -79,12 +82,13 @@ def load_runs(download_cutoff: pd.Timestamp, root: Path | None = None) -> NewsRu
         downloaded = pd.Timestamp(manifest["downloaded_at"])
         if downloaded.tzinfo is None:
             raise ValueError(f"{manifest_path}: downloaded_at에 시간대가 없다")
-        if not downloaded < download_cutoff:
+        run_id = str(manifest["run_id"])
+        if downloaded >= download_cutoff and run_id not in approved_late_runs:
             continue
         folder = manifest_path.parent
         links.append(pd.read_parquet(folder / "links.parquet", columns=LINK_COLUMNS))
         coverage.append(pd.read_parquet(folder / "coverage.parquet", columns=COVERAGE_COLUMNS))
-        run_ids.append(str(manifest["run_id"]))
+        run_ids.append(run_id)
     if not links:
         return NewsRuns(pd.DataFrame(columns=LINK_COLUMNS), pd.DataFrame(columns=COVERAGE_COLUMNS), [])
     frame = pd.concat(links, ignore_index=True)
@@ -143,9 +147,11 @@ def signal_day_news(day: pd.Timestamp, window_start: pd.Timestamp, cutoff: pd.Ti
     """신호일 t의 종목별 뉴스 근거.
 
     day: 신호일 t(자정). window_start: t−19 거래일. cutoff: t 15:30 KST.
-    download_cutoff: 쓸 수 있는 런의 다운로드 마감. 기본은 cutoff(공시와 같은 규칙)이고, 리허설에서만 바꾼다.
+    download_cutoff: 리허설에서 다운로드 마감을 따로 설정할 때 사용한다. 승인된 증분은 해당 신호일에 추가한다.
     """
-    runs = load_runs(cutoff if download_cutoff is None else download_cutoff, root)
+    approved_late_runs = _APPROVED_LATE_RUNS.get(day.date().isoformat(), ())
+    runs = load_runs(cutoff if download_cutoff is None else download_cutoff, root,
+                     approved_late_runs=approved_late_runs)
     window_end = day - pd.Timedelta(days=1)          # 날짜만 아는 자료라 t일 기사는 컷오프를 넘는다
     links = runs.links
     if not links.empty:

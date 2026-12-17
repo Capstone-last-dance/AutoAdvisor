@@ -87,6 +87,7 @@ class PublishTest(unittest.TestCase):
         self.assertIn("forward_log.csv", files)
         req = (self.target / "requirements.txt").read_text(encoding="utf-8")
         self.assertIn("streamlit==", req)
+        self.assertIn("altair==", req)   # 차트 라이브러리 버전도 로컬과 같게
         self.assertNotIn("torch", req)
         self.assertIn(f"배포: 신호일 {DAY}", git(self.tmp / "deploy.git", "log", "-1", "--format=%s"))
 

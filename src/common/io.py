@@ -368,6 +368,7 @@ FINAL_TABLES: dict[str, tuple[str, ...]] = {
     "kpi": ("gate", "kpi", "value", "threshold", "verdict"),   # KPI 판정 표 G0~G7
     "nav": ("date", "series", "nav"),                          # 일간 NAV (긴 형식, series별 한 줄)
     "periods": ("period", "start", "end"),                     # 분석 구간 P1~P7
+    "summary": ("strategy", "segment", "cumulative_return", "cagr", "mdd", "sharpe"),
 }
 
 

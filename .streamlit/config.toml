@@ -1,10 +1,21 @@
+# 보는 사람이 ⋮ → Settings → Appearance에서 고른 테마를 따라간다.
+# 두 벌 색은 app/dashboard.py의 PALETTE와 같은 값이다 (한쪽만 고치지 말 것).
 [theme]
-base = "dark"
-primaryColor = "#4f8cff"
-backgroundColor = "#0b1220"
-secondaryBackgroundColor = "#111a2e"
-textColor = "#e7eef9"
 font = "sans serif"
 
+[theme.light]
+primaryColor = "#1f4fbf"
+backgroundColor = "#eef1f5"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#111820"
+
+[theme.dark]
+primaryColor = "#5b8def"
+backgroundColor = "#0e1116"
+secondaryBackgroundColor = "#151a21"
+textColor = "#e6e9ee"
+
 [client]
-toolbarMode = "minimal"
+# viewer: 테마 전환·인쇄는 남기고 개발자용(rerun·clear cache·deploy)만 숨긴다.
+# minimal이면 메뉴 자체가 사라져 테마를 바꿀 수 없다.
+toolbarMode = "viewer"
